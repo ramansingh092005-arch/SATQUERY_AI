@@ -1,0 +1,58 @@
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+*.egg-info/
+
+# Environment configurations & local secrets
+.env
+*.env.local
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Large Satellite Imagery & Rasters (Do not commit large binaries to git)
+*.tif
+*.tiff
+*.geotiff
+*.img
+Sample_image.tif
+data/*
+!data/.gitkeep
+!data/README.md
+
+# ML Model Checkpoints & Weights
+*.pt
+*.pth
+*.onnx
+*.bin
+*.safetensors
+*.h5
+*.tflite
+*.engine
+model/weights/*
+!model/weights/.gitkeep
+!model/.gitkeep
+!model/README.md
+
+# Frontend dependencies & build artifacts
+node_modules/
+frontend/node_modules/
+frontend/dist/
+dist/
+build/
+.next/
+.turbo/
+
+# OS and IDE caches
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

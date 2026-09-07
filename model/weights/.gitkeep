@@ -1,0 +1,2 @@
+# Model Weights Directory
+Place trained model weights (*.pt, *.onnx, *.bin) here.
