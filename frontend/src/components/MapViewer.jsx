@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useImperativeHandle, forwardRef } from 'react';
 import L from 'leaflet';
 
+const CARTO_KEY = import.meta.env.VITE_CARTO_API_KEY || '';
+
 // Basemap configurations with Google Earth as primary
 export const BASEMAPS = {
   googleHybrid: {
@@ -36,10 +38,13 @@ export const BASEMAPS = {
   },
   dark: {
     id: 'dark',
-    name: 'CartoDB Dark',
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    name: 'Dark Canvas',
+    url: CARTO_KEY
+      ? `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?api_key=${CARTO_KEY}`
+      : 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    subdomains: CARTO_KEY ? ['a', 'b', 'c', 'd'] : [],
     maxZoom: 19,
-    attribution: '&copy; CartoDB &copy; OpenStreetMap'
+    attribution: CARTO_KEY ? '&copy; CartoDB &copy; OpenStreetMap' : '&copy; Esri &mdash; DeLorme, NAVTEQ'
   }
 };
 
@@ -67,6 +72,7 @@ const MapViewer = forwardRef(function MapViewer({
   activeBasemap = 'googleHybrid',
   opacity = 1,
   is3DMode = false,
+  vectorOverlay = null,
   onTelemetryUpdate,
   apiBaseUrl = 'http://localhost:8000'
 }, ref) {
@@ -75,15 +81,79 @@ const MapViewer = forwardRef(function MapViewer({
   const baseTileLayerRef = useRef(null);
   const rasterTileLayerRef = useRef(null);
   const geojsonLayerRef = useRef(null);
+  const vectorOverlayLayerRef = useRef(null);
+  const searchMarkerRef = useRef(null);
 
   // Expose imperative flyTo and camera methods via ref
   useImperativeHandle(ref, () => ({
-    flyTo: (lat, lng, zoom = 14) => {
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.flyTo([lat, lng], zoom, {
-          duration: 2.2,
-          easeLinearity: 0.25
+    flyTo: (lat, lng, zoom = 14, placeInfo = null) => {
+      const map = mapInstanceRef.current;
+      if (!map) return;
+
+      map.flyTo([lat, lng], zoom, {
+        duration: 2.2,
+        easeLinearity: 0.25
+      });
+
+      // Clear previous destination beacon if any
+      if (searchMarkerRef.current) {
+        map.removeLayer(searchMarkerRef.current);
+        searchMarkerRef.current = null;
+      }
+
+      // If placeInfo is provided, drop glowing destination beacon with popup
+      if (placeInfo) {
+        const placeName = placeInfo.name || 'Searched Destination';
+        const placeSub = placeInfo.subtitle || placeInfo.display_name || '';
+        const placeCoords = placeInfo.formattedCoords || `${formatDMS(lat, true)}  ${formatDMS(lng, false)}`;
+        const placeType = (placeInfo.type || 'Location').toUpperCase();
+
+        const beaconIcon = L.divIcon({
+          className: 'custom-beacon-div',
+          html: '<div class="earth-destination-beacon"><div class="beacon-pulse"></div><div class="beacon-center"></div></div>',
+          iconSize: [36, 36],
+          iconAnchor: [18, 18],
+          popupAnchor: [0, -22]
         });
+
+        const popupContent = `
+          <div style="font-family: 'Outfit', -apple-system, sans-serif; color: #f8fafc; min-width: 170px; padding: 4px 2px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;">
+              <span style="font-size: 13px; font-weight: 700; color: #00f0ff; letter-spacing: 0.02em;">
+                📍 ${placeName}
+              </span>
+              <span style="font-size: 9px; padding: 2px 6px; border-radius: 4px; background: rgba(0, 240, 255, 0.15); color: #00f0ff; font-weight: 700; border: 1px solid rgba(0, 240, 255, 0.3);">
+                ${placeType}
+              </span>
+            </div>
+            ${placeSub ? `<div style="font-size: 11px; color: #94a3b8; margin-bottom: 6px; line-height: 1.3;">${placeSub}</div>` : ''}
+            <div style="font-size: 10px; color: #38bdf8; font-family: 'JetBrains Mono', monospace; background: rgba(0, 0, 0, 0.3); padding: 3px 6px; border-radius: 4px;">
+              ${placeCoords}
+            </div>
+          </div>
+        `;
+
+        const marker = L.marker([lat, lng], { icon: beaconIcon })
+          .addTo(map)
+          .bindPopup(popupContent, {
+            className: 'earth-location-popup',
+            closeButton: true,
+            autoPan: false
+          });
+
+        searchMarkerRef.current = marker;
+
+        setTimeout(() => {
+          if (searchMarkerRef.current === marker) {
+            marker.openPopup();
+          }
+        }, 1200);
+      }
+    },
+    clearDestinationMarker: () => {
+      if (searchMarkerRef.current && mapInstanceRef.current) {
+        mapInstanceRef.current.removeLayer(searchMarkerRef.current);
+        searchMarkerRef.current = null;
       }
     },
     zoomIn: () => {
@@ -112,6 +182,22 @@ const MapViewer = forwardRef(function MapViewer({
           duration: 1.8,
           maxZoom: 15
         });
+      }
+    },
+    fitGeoJson: (geojson) => {
+      if (mapInstanceRef.current && geojson) {
+        try {
+          const lGeo = L.geoJSON(geojson);
+          const b = lGeo.getBounds();
+          if (b.isValid()) {
+            mapInstanceRef.current.flyToBounds(b, {
+              padding: [80, 80],
+              duration: 1.8
+            });
+          }
+        } catch (e) {
+          console.warn('fitGeoJson error:', e);
+        }
       }
     }
   }), [activeImage]);
@@ -164,6 +250,10 @@ const MapViewer = forwardRef(function MapViewer({
     mapInstanceRef.current = map;
 
     return () => {
+      if (searchMarkerRef.current && map) {
+        try { map.removeLayer(searchMarkerRef.current); } catch (e) {}
+        searchMarkerRef.current = null;
+      }
       map.remove();
       mapInstanceRef.current = null;
     };
@@ -248,6 +338,106 @@ const MapViewer = forwardRef(function MapViewer({
       rasterTileLayerRef.current.setOpacity(opacity);
     }
   }, [opacity]);
+
+  // Render Vector Overlays (YOLOv8-OBB Detections & Segmentation Polygons)
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    if (vectorOverlayLayerRef.current) {
+      map.removeLayer(vectorOverlayLayerRef.current);
+      vectorOverlayLayerRef.current = null;
+    }
+
+    if (!vectorOverlay || !vectorOverlay.features || vectorOverlay.features.length === 0) return;
+
+    const layer = L.geoJSON(vectorOverlay, {
+      style: (feature) => {
+        const props = feature.properties || {};
+        // Phase 4: GIS Measurement Bounding Frame
+        if (props.type === 'Geodesic Extent') {
+          return {
+            color: '#10b981',
+            weight: 2.5,
+            fillColor: '#10b981',
+            fillOpacity: 0.12,
+            dashArray: '4, 4'
+          };
+        }
+        // Phase 4: Scene Footprint (VQA / Caption)
+        if (props.type === 'Scene Footprint') {
+          return {
+            color: '#a855f7',
+            weight: 2.5,
+            fillColor: '#a855f7',
+            fillOpacity: 0.12,
+            dashArray: '3, 5'
+          };
+        }
+        // Phase 3: Change detection polygon styling
+        if (props.feature_type === 'change_detected') {
+          return {
+            color: '#ef4444',
+            weight: 2.5,
+            fillColor: '#ef4444',
+            fillOpacity: 0.4,
+            dashArray: '3, 4'
+          };
+        }
+        // Detection box styling
+        if (props.class_name && props.confidence !== undefined) {
+          return {
+            color: '#f59e0b',
+            weight: 2.5,
+            fillColor: '#f59e0b',
+            fillOpacity: 0.2,
+            dashArray: '2, 4'
+          };
+        }
+        // Segmentation mask styling
+        const color = props.color || '#00f0ff';
+        return {
+          color: color,
+          weight: 2,
+          fillColor: color,
+          fillOpacity: 0.35
+        };
+      },
+      onEachFeature: (feature, featureLayer) => {
+        const props = feature.properties || {};
+        if (props.type === 'Geodesic Extent') {
+          featureLayer.bindTooltip(
+            `<strong>GEODESIC EXTENT</strong><br/>Area: ${props.area_ha} ha (${props.area_sq_km} km²)<br/>Width: ${props.width_km} km × Height: ${props.height_km} km<br/>Resolution: ${props.gsd_m} m/px`,
+            { permanent: false, direction: 'top', className: 'hud-tooltip' }
+          );
+        } else if (props.type === 'Scene Footprint') {
+          featureLayer.bindTooltip(
+            `<strong>SCENE FOOTPRINT</strong><br/>Dominant: ${props.category || 'N/A'} (${Math.round((props.confidence || 0) * 100)}%)<br/>Area: ${props.area_sq_km} km²`,
+            { permanent: false, direction: 'top', className: 'hud-tooltip' }
+          );
+        } else if (props.feature_type === 'change_detected') {
+          featureLayer.bindTooltip(
+            `<strong>CHANGE DETECTED</strong><br/>Area: ${props.area_hectares || 0} ha (${props.area_sq_m || 0} m²)<br/>Confidence: ${(props.confidence * 100).toFixed(1)}%`,
+            { permanent: false, direction: 'top', className: 'hud-tooltip' }
+          );
+        } else if (props.class_name && props.confidence !== undefined) {
+          const sizeInfo = props.length_m ? `<br/>Size: ${props.length_m}m × ${props.width_m}m` : '';
+          featureLayer.bindTooltip(
+            `<strong>${props.class_name.toUpperCase()}</strong> (${(props.confidence * 100).toFixed(1)}%)${sizeInfo}`,
+            { permanent: false, direction: 'top', className: 'hud-tooltip' }
+          );
+        } else if (props.class_name) {
+          featureLayer.bindTooltip(
+            `<strong>${props.class_name.toUpperCase()}</strong>: ${props.area_hectares || 0} ha`,
+            { permanent: false, direction: 'top', className: 'hud-tooltip' }
+          );
+        }
+      }
+    }).addTo(map);
+
+    vectorOverlayLayerRef.current = layer;
+    layer.bringToFront();
+  }, [vectorOverlay]);
 
   return (
     <div className={`earth-viewport-container ${is3DMode ? 'earth-3d-active' : ''}`}>

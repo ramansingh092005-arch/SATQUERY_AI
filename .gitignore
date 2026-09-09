@@ -27,6 +27,18 @@ Sample_image.tif
 data/*
 !data/.gitkeep
 !data/README.md
+backend/data/*
+!backend/data/.gitkeep
+
+# Large Archives, Datasets & Pickles
+*.zip
+*.tar
+*.tar.gz
+*.7z
+*.rar
+*.part
+*.pkl
+Dataset_Change_detection/
 
 # ML Model Checkpoints & Weights
 *.pt
@@ -56,3 +68,4 @@ build/
 Thumbs.db
 .vscode/
 .idea/
+

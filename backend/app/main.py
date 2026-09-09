@@ -15,6 +15,11 @@ from app.modules.vlm.router import router as vlm_router
 from app.modules.evidence.router import router as evidence_router
 
 
+import asyncio
+import logging
+
+logger = logging.getLogger("satquery")
+
 # Ensure tables exist immediately
 Base.metadata.create_all(bind=engine)
 
@@ -23,14 +28,48 @@ Base.metadata.create_all(bind=engine)
 async def lifespan(app: FastAPI):
     # Startup: ensure tables exist
     Base.metadata.create_all(bind=engine)
+    logger.info("Initializing SatQuery AI Phase 3 Engines...")
+    try:
+        from app.modules.vision.detector import get_obb_model
+        await asyncio.to_thread(get_obb_model)
+        logger.info("YOLOv8-OBB vision model warmed and ready.")
+    except Exception as e:
+        logger.warning(f"Could not pre-warm YOLO model at boot: {e}")
+
+    try:
+        from app.modules.change.model import get_change_model
+        await asyncio.to_thread(get_change_model)
+        logger.info("SiameseUNet Change Detection model warmed and ready.")
+    except Exception as e:
+        logger.warning(f"Could not pre-warm SiameseUNet at boot: {e}")
+
+    try:
+        from app.modules.query.parser import get_query_parser
+        await asyncio.to_thread(get_query_parser)
+        logger.info("Natural Language Query Parser warmed and ready.")
+    except Exception as e:
+        logger.warning(f"Could not pre-warm QueryParser at boot: {e}")
+
+    try:
+        from app.modules.vlm.model import get_vlm_model
+        await asyncio.to_thread(get_vlm_model)
+        logger.info("SatQueryVQA (BLIP-VRSBench) warmed and ready.")
+    except Exception as e:
+        logger.warning(f"Could not pre-warm SatQueryVQA at boot: {e}")
+
     yield
     # Shutdown
 
 
+from fastapi.responses import RedirectResponse
+
 app = FastAPI(
     title="SatQuery AI",
-    version="0.1.0",
-    description="AI-powered Satellite Imagery Analysis & Reasoning Engine",
+    version="0.6.0",
+    description="AI-powered Satellite Imagery Analysis & Reasoning Engine (Phase 6: Deterministic Geospatial Engine)",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
     lifespan=lifespan
 )
 
@@ -42,6 +81,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+import os
+from fastapi.staticfiles import StaticFiles
+
 app.include_router(images_router)
 app.include_router(vision_router)
 app.include_router(change_router)
@@ -50,7 +92,24 @@ app.include_router(gis_router)
 app.include_router(vlm_router)
 app.include_router(evidence_router)
 
+# Mount static evidence storage directory
+EVIDENCE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "data", "evidence"))
+os.makedirs(EVIDENCE_DIR, exist_ok=True)
+app.mount("/static/evidence", StaticFiles(directory=EVIDENCE_DIR), name="evidence_static")
+
+
+@app.get("/", include_in_schema=False)
+async def root_redirect():
+    """Redirect root / to Swagger UI docs."""
+    return RedirectResponse(url="/docs")
+
+
+@app.get("/doc", include_in_schema=False)
+async def doc_redirect():
+    return RedirectResponse(url="/docs")
+
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "app": "SatQuery AI", "phase": 1}
+    return {"status": "ok", "app": "SatQuery AI", "phase": 6}
+

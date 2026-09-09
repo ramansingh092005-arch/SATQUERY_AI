@@ -1,0 +1,660 @@
+import React, { useState } from 'react';
+import { 
+  Sparkles, 
+  X, 
+  ChevronDown, 
+  ChevronUp, 
+  Download, 
+  Copy, 
+  Check, 
+  Maximize2, 
+  Ruler, 
+  Crosshair, 
+  Layers, 
+  Shapes, 
+  GitCompare, 
+  Eye, 
+  Compass, 
+  Cpu,
+  Brain
+} from 'lucide-react';
+
+const INTENT_META = {
+  detect: { label: 'YOLO-OBB Detection', color: 'var(--cyan-core)', icon: Crosshair },
+  classify: { label: 'EuroSAT Classification', color: '#fbbf24', icon: Layers },
+  segment: { label: 'Spectral Segmentation', color: '#60a5fa', icon: Shapes },
+  change: { label: 'Siamese U-Net Change', color: '#f87171', icon: GitCompare },
+  vqa_caption: { label: 'VLM Grounded Reasoning', color: '#c084fc', icon: Brain },
+  gis_measure: { label: 'Deterministic GIS Measure', color: 'var(--emerald-live)', icon: Ruler }
+};
+
+export default function SatQueryIntelligenceCard({
+  queryResult,
+  onClose,
+  onFitLayer
+}) {
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  if (!queryResult) return null;
+
+  const {
+    query,
+    intent,
+    intent_label,
+    confidence,
+    router_engine,
+    answer,
+    key_findings,
+    execution
+  } = queryResult;
+
+  const meta = INTENT_META[intent] || { label: intent_label || intent, color: 'var(--cyan-core)', icon: Sparkles };
+  const IconComp = meta.icon;
+  const execData = execution?.data || {};
+
+  const handleCopy = () => {
+    const textToCopy = `${answer}\n\nKey Findings:\n${(key_findings || []).map(f => `• ${f}`).join('\n')}`;
+    navigator.clipboard.writeText(textToCopy);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleExportGeoJSON = () => {
+    const geojson = execData.geojson;
+    if (!geojson) return;
+    const blob = new Blob([JSON.stringify(geojson, null, 2)], { type: 'application/geo+json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `satquery_${intent}_${Date.now()}.geojson`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div
+      className="glass-panel slide-up-in"
+      style={{
+        position: 'absolute',
+        top: '80px',
+        right: '20px',
+        width: '380px',
+        maxHeight: 'calc(100vh - 120px)',
+        borderRadius: '16px',
+        display: 'flex',
+        flexDirection: 'column',
+        zIndex: 840,
+        overflow: 'hidden',
+        border: `1px solid ${meta.color}44`,
+        boxShadow: `0 16px 40px rgba(0, 0, 0, 0.65), 0 0 24px ${meta.color}22`
+      }}
+    >
+      {/* Header */}
+      <div
+        style={{
+          padding: '12px 16px',
+          background: 'rgba(0, 0, 0, 0.45)',
+          borderBottom: '1px solid var(--border-subtle)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+          <div
+            style={{
+              width: '28px',
+              height: '28px',
+              borderRadius: '8px',
+              background: `${meta.color}20`,
+              border: `1px solid ${meta.color}50`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0
+            }}
+          >
+            <IconComp size={16} color={meta.color} />
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '12px', fontWeight: '700', color: '#f8fafc' }}>
+                AI Intelligence Report
+              </span>
+              <span
+                style={{
+                  fontSize: '9px',
+                  fontWeight: '700',
+                  padding: '2px 6px',
+                  borderRadius: '10px',
+                  background: `${meta.color}22`,
+                  color: meta.color,
+                  border: `1px solid ${meta.color}55`,
+                  textTransform: 'uppercase'
+                }}
+              >
+                {intent} {confidence ? `${Math.round(confidence * 100)}%` : ''}
+              </span>
+            </div>
+            <div
+              style={{
+                fontSize: '11px',
+                color: 'var(--text-muted)',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis'
+              }}
+              title={query}
+            >
+              "{query}"
+            </div>
+          </div>
+        </div>
+
+        {/* Header Controls */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+          <button
+            onClick={() => setIsCollapsed(!isCollapsed)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--text-secondary)',
+              cursor: 'pointer',
+              padding: '4px',
+              display: 'flex',
+              alignItems: 'center',
+              borderRadius: '4px'
+            }}
+            title={isCollapsed ? 'Expand' : 'Collapse'}
+          >
+            {isCollapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+          </button>
+          <button
+            onClick={onClose}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--text-secondary)',
+              cursor: 'pointer',
+              padding: '4px',
+              display: 'flex',
+              alignItems: 'center',
+              borderRadius: '4px'
+            }}
+            title="Close"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      </div>
+
+      {/* Body Content */}
+      {!isCollapsed && (
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            overflowY: 'auto',
+            padding: '14px 16px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px'
+          }}
+        >
+          {/* Executive Answer */}
+          <div
+            style={{
+              background: 'rgba(0, 0, 0, 0.35)',
+              borderLeft: `3px solid ${meta.color}`,
+              borderRadius: '0 8px 8px 0',
+              padding: '10px 12px',
+              fontSize: '12px',
+              lineHeight: '1.55',
+              color: '#e2e8f0',
+              whiteSpace: 'pre-wrap'
+            }}
+          >
+            {answer || execution?.summary || 'Task completed successfully.'}
+          </div>
+
+          {/* Key Findings List */}
+          {key_findings && key_findings.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Key Analytical Findings
+              </span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                {key_findings.map((finding, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '6px',
+                      fontSize: '11px',
+                      color: '#cbd5e1',
+                      background: 'rgba(255, 255, 255, 0.03)',
+                      padding: '4px 8px',
+                      borderRadius: '6px'
+                    }}
+                  >
+                    <span style={{ color: meta.color, fontWeight: '700' }}>•</span>
+                    <span>{finding}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Specific Intent Telemetry Cards */}
+          {intent === 'gis_measure' && (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '8px',
+                background: 'rgba(16, 185, 129, 0.08)',
+                border: '1px solid rgba(16, 185, 129, 0.25)',
+                borderRadius: '10px',
+                padding: '10px'
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>Surface Area (ha)</div>
+                <div style={{ fontSize: '15px', fontWeight: '700', color: 'var(--emerald-live)', fontFamily: 'var(--font-mono)' }}>
+                  {execData.area_hectares?.toLocaleString()} ha
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>Area (km²)</div>
+                <div style={{ fontSize: '15px', fontWeight: '700', color: '#f8fafc', fontFamily: 'var(--font-mono)' }}>
+                  {execData.area_sq_km} km²
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>Dimensions (W × H)</div>
+                <div style={{ fontSize: '12px', fontWeight: '600', color: '#f8fafc' }}>
+                  {execData.dimensions_km?.[0]} × {execData.dimensions_km?.[1]} km
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>Ground GSD</div>
+                <div style={{ fontSize: '12px', fontWeight: '600', color: '#f8fafc' }}>
+                  {execData.gsd_m} m/pixel
+                </div>
+              </div>
+            </div>
+          )}
+
+          {intent === 'detect' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  background: 'rgba(0, 240, 255, 0.08)',
+                  border: '1px solid rgba(0, 240, 255, 0.25)',
+                  borderRadius: '8px',
+                  padding: '8px 12px'
+                }}
+              >
+                <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Oriented Targets Detected:</span>
+                <span style={{ fontSize: '16px', fontWeight: '700', color: 'var(--cyan-core)', fontFamily: 'var(--font-mono)' }}>
+                  {execData.total_detections || 0}
+                </span>
+              </div>
+
+              {execData.class_summary && Object.keys(execData.class_summary).length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                  {Object.entries(execData.class_summary).map(([cls, count]) => (
+                    <span
+                      key={cls}
+                      style={{
+                        fontSize: '10px',
+                        background: 'rgba(0, 240, 255, 0.15)',
+                        border: '1px solid rgba(0, 240, 255, 0.35)',
+                        color: '#bae6fd',
+                        padding: '2px 8px',
+                        borderRadius: '6px'
+                      }}
+                    >
+                      {cls}: {count}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {intent === 'classify' && execData.predictions && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <span style={{ fontSize: '10px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+                Land Cover Probabilities
+              </span>
+              {execData.predictions.map((p, i) => (
+                <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px' }}>
+                    <span style={{ color: i === 0 ? '#fbbf24' : '#94a3b8', fontWeight: i === 0 ? '700' : '500' }}>
+                      {p.class_name}
+                    </span>
+                    <span style={{ fontFamily: 'var(--font-mono)', color: '#f8fafc' }}>
+                      {p.percentage}
+                    </span>
+                  </div>
+                  <div style={{ height: '4px', background: 'rgba(255, 255, 255, 0.1)', borderRadius: '2px', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${Math.round(p.confidence * 100)}%`,
+                        background: i === 0 ? '#fbbf24' : 'rgba(255, 255, 255, 0.4)',
+                        borderRadius: '2px'
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {intent === 'segment' && (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <div style={{ background: 'rgba(59, 130, 246, 0.12)', padding: '8px', borderRadius: '8px', border: '1px solid rgba(59, 130, 246, 0.25)' }}>
+                <div style={{ fontSize: '10px', color: '#93c5fd' }}>Water (NDWI)</div>
+                <div style={{ fontSize: '13px', fontWeight: '700', color: '#60a5fa' }}>
+                  {execData.metrics?.water_area_hectares ? `${execData.metrics.water_area_hectares.toFixed(1)} ha` : 'N/A'}
+                </div>
+              </div>
+              <div style={{ background: 'rgba(16, 185, 129, 0.12)', padding: '8px', borderRadius: '8px', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
+                <div style={{ fontSize: '10px', color: '#86efac' }}>Vegetation (NDVI)</div>
+                <div style={{ fontSize: '13px', fontWeight: '700', color: '#34d399' }}>
+                  {execData.metrics?.vegetation_area_hectares ? `${execData.metrics.vegetation_area_hectares.toFixed(1)} ha` : 'N/A'}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {intent === 'change' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  background: 'rgba(239, 68, 68, 0.12)',
+                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                  borderRadius: '8px',
+                  padding: '8px 12px'
+                }}
+              >
+                <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Status:</span>
+                <span style={{ fontSize: '13px', fontWeight: '700', color: execData.change_detected ? '#f87171' : 'var(--emerald-live)' }}>
+                  {execData.change_detected ? 'Change Clusters Detected' : 'No Significant Change'}
+                </span>
+              </div>
+              {execData.change_detected && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', fontSize: '11px' }}>
+                  <div style={{ background: 'rgba(0, 0, 0, 0.3)', padding: '6px 8px', borderRadius: '6px' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Changed Area: </span>
+                    <span style={{ fontWeight: '600', color: '#fff' }}>{execData.metrics?.change_area_hectares?.toFixed(1) || 0} ha</span>
+                  </div>
+                  <div style={{ background: 'rgba(0, 0, 0, 0.3)', padding: '6px 8px', borderRadius: '6px' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Clusters: </span>
+                    <span style={{ fontWeight: '600', color: '#fff' }}>{execData.metrics?.num_clusters || 0}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {intent === 'vqa_caption' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {/* Glowing VLM Answer Banner */}
+              <div
+                style={{
+                  background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.18), rgba(99, 102, 241, 0.12))',
+                  border: '1px solid rgba(168, 85, 247, 0.4)',
+                  boxShadow: '0 4px 20px rgba(168, 85, 247, 0.18)',
+                  borderRadius: '12px',
+                  padding: '12px'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Brain size={14} color="#c084fc" />
+                    <span style={{ fontSize: '11px', fontWeight: '700', color: '#e9d5ff', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      Visual Perception Answer
+                    </span>
+                  </div>
+                  <span
+                    style={{
+                      fontSize: '9px',
+                      fontWeight: '700',
+                      padding: '2px 7px',
+                      borderRadius: '8px',
+                      background: execData.is_finetuned ? 'rgba(16, 185, 129, 0.2)' : 'rgba(168, 85, 247, 0.25)',
+                      color: execData.is_finetuned ? 'var(--emerald-live)' : '#d8b4fe',
+                      border: `1px solid ${execData.is_finetuned ? 'rgba(16, 185, 129, 0.4)' : 'rgba(168, 85, 247, 0.4)'}`
+                    }}
+                  >
+                    {execData.vlm_source || 'BLIP-VQA'}
+                  </span>
+                </div>
+
+                {/* Direct Answer Text or Complete Summary */}
+                <div
+                  style={{
+                    fontSize: execData.is_summary ? '12px' : '13px',
+                    fontWeight: execData.is_summary ? '400' : '600',
+                    color: '#f8fafc',
+                    lineHeight: '1.55',
+                    marginBottom: '10px',
+                    whiteSpace: 'pre-wrap'
+                  }}
+                >
+                  {execData.full_summary || execData.vlm_answer || execData.caption || answer}
+                </div>
+
+                {/* Confidence Bar & Question Type */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px' }}>
+                    <span style={{ color: '#cbd5e1' }}>
+                      Token Confidence Score:
+                    </span>
+                    <span style={{ fontWeight: '700', color: '#c084fc', fontFamily: 'var(--font-mono)' }}>
+                      {Math.round((execData.vlm_confidence || confidence || 0.85) * 100)}%
+                    </span>
+                  </div>
+                  <div style={{ height: '4px', background: 'rgba(255, 255, 255, 0.1)', borderRadius: '2px', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${Math.round((execData.vlm_confidence || confidence || 0.85) * 100)}%`,
+                        background: 'linear-gradient(90deg, #c084fc, #a855f7)',
+                        borderRadius: '2px'
+                      }}
+                    />
+                  </div>
+                  {execData.question_category && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px', fontSize: '9px', color: 'var(--text-muted)' }}>
+                      <span>Inquiry Category:</span>
+                      <span style={{ textTransform: 'capitalize', color: '#d8b4fe', fontWeight: '600' }}>
+                        {execData.question_category}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Grounded Multi-Spectral Telemetry Grid */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: '6px',
+                  fontSize: '11px'
+                }}
+              >
+                <div style={{ background: 'rgba(255, 255, 255, 0.04)', border: '1px solid var(--border-subtle)', padding: '8px', borderRadius: '8px' }}>
+                  <div style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Dominant Land Use</div>
+                  <div style={{ fontWeight: '700', color: '#f8fafc', fontSize: '12px', marginTop: '2px' }}>
+                    {execData.dominant_class || 'General Terrain'}
+                  </div>
+                  {execData.confidence ? (
+                    <div style={{ fontSize: '9px', color: '#fbbf24', marginTop: '1px' }}>
+                      {Math.round(execData.confidence * 100)}% classification
+                    </div>
+                  ) : null}
+                </div>
+
+                <div style={{ background: 'rgba(255, 255, 255, 0.04)', border: '1px solid var(--border-subtle)', padding: '8px', borderRadius: '8px' }}>
+                  <div style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Ground Coverage</div>
+                  <div style={{ fontWeight: '700', color: 'var(--emerald-live)', fontSize: '12px', marginTop: '2px' }}>
+                    {execData.area_ha ? `${execData.area_ha.toLocaleString()} ha` : `${execData.area_sq_km || 0} km²`}
+                  </div>
+                  <div style={{ fontSize: '9px', color: 'var(--text-secondary)', marginTop: '1px' }}>
+                    {execData.area_sq_km} km² footprint
+                  </div>
+                </div>
+
+                <div style={{ background: 'rgba(255, 255, 255, 0.04)', border: '1px solid var(--border-subtle)', padding: '8px', borderRadius: '8px' }}>
+                  <div style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Spatial Resolution</div>
+                  <div style={{ fontWeight: '600', color: '#f8fafc', fontSize: '11px', marginTop: '2px' }}>
+                    ~{execData.gsd_m || 0.5} m/pixel
+                  </div>
+                  <div style={{ fontSize: '9px', color: 'var(--text-muted)', marginTop: '1px' }}>
+                    {execData.band_count || 3} Spectral Channels
+                  </div>
+                </div>
+
+                <div style={{ background: 'rgba(255, 255, 255, 0.04)', border: '1px solid var(--border-subtle)', padding: '8px', borderRadius: '8px' }}>
+                  <div style={{ fontSize: '9px', color: 'var(--text-muted)' }}>Scene Center</div>
+                  <div style={{ fontWeight: '600', color: '#f8fafc', fontSize: '10px', marginTop: '2px' }}>
+                    {execData.center ? `${execData.center[1]}°N, ${execData.center[0]}°E` : 'N/A'}
+                  </div>
+                  <div style={{ fontSize: '9px', color: 'var(--text-muted)', marginTop: '1px' }}>
+                    WGS84 EPSG:4326
+                  </div>
+                </div>
+              </div>
+
+              {/* Composition Breakdown if available */}
+              {execData.predictions && execData.predictions.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', background: 'rgba(0, 0, 0, 0.25)', padding: '8px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                  <span style={{ fontSize: '9px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+                    Terrain Composition
+                  </span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                    {execData.predictions.slice(0, 3).map((p, i) => (
+                      <span
+                        key={i}
+                        style={{
+                          fontSize: '10px',
+                          background: 'rgba(255, 255, 255, 0.06)',
+                          border: '1px solid var(--border-subtle)',
+                          borderRadius: '6px',
+                          padding: '2px 6px',
+                          color: '#e2e8f0'
+                        }}
+                      >
+                        {p.class_name}: <span style={{ color: '#fbbf24', fontWeight: '600' }}>{p.percentage}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Engine & Router Attribution */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '9px', color: 'var(--text-muted)', paddingTop: '4px' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <Cpu size={10} />
+              <span>Router: {router_engine || 'sentence-transformers'}</span>
+            </span>
+            <span>Task ID: {execution?.task || intent}</span>
+          </div>
+
+          {/* Action Toolbar */}
+          <div
+            style={{
+              display: 'flex',
+              gap: '6px',
+              paddingTop: '6px',
+              borderTop: '1px solid var(--border-subtle)'
+            }}
+          >
+            {execData.geojson && (
+              <>
+                <button
+                  onClick={() => onFitLayer?.(execData.geojson)}
+                  style={{
+                    flex: 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '4px',
+                    background: 'rgba(0, 240, 255, 0.12)',
+                    border: '1px solid rgba(0, 240, 255, 0.35)',
+                    borderRadius: '8px',
+                    padding: '6px 8px',
+                    color: 'var(--cyan-core)',
+                    fontSize: '11px',
+                    fontWeight: '600',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <Maximize2 size={12} />
+                  <span>Fit Layer</span>
+                </button>
+                <button
+                  onClick={handleExportGeoJSON}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    background: 'rgba(255, 255, 255, 0.06)',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: '8px',
+                    padding: '6px 8px',
+                    color: '#f8fafc',
+                    fontSize: '11px',
+                    cursor: 'pointer'
+                  }}
+                  title="Export GeoJSON"
+                >
+                  <Download size={12} />
+                  <span>GeoJSON</span>
+                </button>
+              </>
+            )}
+
+            <button
+              onClick={handleCopy}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                background: 'rgba(255, 255, 255, 0.06)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: '8px',
+                padding: '6px 8px',
+                color: '#f8fafc',
+                fontSize: '11px',
+                cursor: 'pointer'
+              }}
+              title="Copy Summary"
+            >
+              {copied ? <Check size={12} color="var(--emerald-live)" /> : <Copy size={12} />}
+              <span>{copied ? 'Copied' : 'Copy'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

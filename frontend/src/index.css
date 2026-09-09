@@ -1,23 +1,39 @@
-:root {
-  --bg-cosmos: #080b11;
-  --bg-sidebar: rgba(13, 19, 31, 0.85);
-  --bg-card: rgba(22, 32, 50, 0.65);
-  --bg-card-hover: rgba(30, 44, 70, 0.85);
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-active: rgba(0, 240, 255, 0.4);
-  
-  --cyan-core: #00f0ff;
-  --cyan-glow: rgba(0, 240, 255, 0.25);
-  --emerald-live: #10b981;
-  --emerald-glow: rgba(16, 185, 129, 0.2);
-  --amber-warn: #f59e0b;
-  --purple-accent: #8b5cf6;
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap');
 
-  --text-primary: #f1f5f9;
+:root {
+  --bg-cosmos: #060911;
+  --bg-space-dark: #090d18;
+  --bg-sidebar: rgba(10, 15, 26, 0.88);
+  --bg-card: rgba(17, 24, 39, 0.72);
+  --bg-card-hover: rgba(26, 37, 58, 0.88);
+  --bg-input: rgba(8, 12, 22, 0.75);
+
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --border-glass: rgba(255, 255, 255, 0.14);
+  --border-active: rgba(0, 240, 255, 0.5);
+
+  --cyan-core: #00f0ff;
+  --cyan-glow: rgba(0, 240, 255, 0.35);
+  --cyan-subtle: rgba(0, 240, 255, 0.12);
+  
+  --emerald-live: #10b981;
+  --emerald-glow: rgba(16, 185, 129, 0.35);
+  
+  --amber-warn: #f59e0b;
+  --amber-glow: rgba(245, 158, 11, 0.35);
+  
+  --purple-accent: #a855f7;
+  --purple-glow: rgba(168, 85, 247, 0.35);
+  
+  --rose-alert: #f43f5e;
+  --rose-glow: rgba(244, 63, 94, 0.35);
+
+  --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
-  
-  --font-main: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --font-main: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 }
 
@@ -35,6 +51,7 @@ body, html {
   color: var(--text-primary);
   font-family: var(--font-main);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 #root {
@@ -44,43 +61,65 @@ body, html {
   flex-direction: column;
 }
 
-/* Custom Scrollbar */
+/* Custom Sleek Scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
+
 ::-webkit-scrollbar-track {
   background: rgba(0, 0, 0, 0.2);
+  border-radius: 4px;
 }
+
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 4px;
+  transition: background 0.2s;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: var(--cyan-core);
 }
 
-/* Glassmorphism Classes */
+/* Glassmorphic Surfaces */
 .glass-panel {
   background: var(--bg-sidebar);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--border-subtle);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+  box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.55);
 }
 
 .glass-card {
   background: var(--bg-card);
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-subtle);
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .glass-card:hover {
   background: var(--bg-card-hover);
   border-color: var(--border-active);
-  box-shadow: 0 4px 20px var(--cyan-glow);
+  box-shadow: 0 6px 24px var(--cyan-glow);
   transform: translateY(-1px);
+}
+
+/* Glowing Neon Borders */
+.glow-border-cyan {
+  border: 1px solid rgba(0, 240, 255, 0.45) !important;
+  box-shadow: 0 0 16px rgba(0, 240, 255, 0.25);
+}
+
+.glow-border-purple {
+  border: 1px solid rgba(168, 85, 247, 0.45) !important;
+  box-shadow: 0 0 16px rgba(168, 85, 247, 0.25);
+}
+
+.glow-border-emerald {
+  border: 1px solid rgba(16, 185, 129, 0.45) !important;
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.25);
 }
 
 /* Animations */
@@ -100,26 +139,66 @@ body, html {
   animation: pulse-radar 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
 }
 
-/* Leaflet Container Overrides */
+@keyframes spin-pulse {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.15); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+.spin-pulse {
+  animation: spin-pulse 2s infinite ease-in-out;
+}
+
+@keyframes slideDownIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.slide-down-in {
+  animation: slideDownIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes slideUpIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.slide-up-in {
+  animation: slideUpIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Leaflet Overrides */
 .leaflet-container {
   width: 100% !important;
   height: 100% !important;
-  background: #0b0f19 !important;
+  background: #060911 !important;
   font-family: var(--font-main) !important;
 }
 
 .leaflet-bar {
   border: 1px solid var(--border-subtle) !important;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6) !important;
   border-radius: 8px !important;
   overflow: hidden;
 }
 
 .leaflet-bar a {
-  background-color: rgba(18, 25, 38, 0.9) !important;
+  background-color: rgba(14, 20, 32, 0.92) !important;
   color: var(--cyan-core) !important;
   border-bottom: 1px solid var(--border-subtle) !important;
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(12px);
 }
 
 .leaflet-bar a:hover {
@@ -128,10 +207,11 @@ body, html {
 }
 
 .leaflet-control-attribution {
-  background: rgba(13, 19, 31, 0.8) !important;
+  background: rgba(10, 15, 26, 0.82) !important;
   color: var(--text-muted) !important;
   font-size: 10px !important;
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(6px);
+  border-top-left-radius: 6px;
 }
 
 .leaflet-control-attribution a {
@@ -194,7 +274,6 @@ body, html {
   opacity: 1;
 }
 
-/* Google Earth Compass & Navigation Button Hover States */
 .earth-compass-btn:hover {
   transform: scale(1.06);
   border-color: rgba(0, 240, 255, 0.4) !important;
@@ -206,11 +285,107 @@ body, html {
 }
 
 .earth-nav-btn:hover {
-  background: rgba(255, 255, 255, 0.1) !important;
+  background: rgba(255, 255, 255, 0.12) !important;
   color: var(--cyan-core) !important;
 }
 
 .earth-dropdown-item:hover {
   background: rgba(0, 240, 255, 0.12) !important;
+}
+
+/* Worldwide Destination Beacon Marker */
+.earth-destination-beacon {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.beacon-pulse {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(0, 240, 255, 0.25);
+  border: 1.5px solid rgba(0, 240, 255, 0.85);
+  box-shadow: 0 0 16px rgba(0, 240, 255, 0.6);
+  animation: beaconRipple 2s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
+
+.beacon-center {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #00f0ff;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 12px #00f0ff, 0 0 24px rgba(0, 240, 255, 0.9);
+  z-index: 2;
+}
+
+@keyframes beaconRipple {
+  0% {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+/* Custom Earth Location Popup */
+.earth-location-popup .leaflet-popup-content-wrapper {
+  background: rgba(9, 14, 26, 0.94) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  border: 1.5px solid rgba(0, 240, 255, 0.45) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 20px rgba(0, 240, 255, 0.25) !important;
+  border-radius: 14px !important;
+  padding: 4px !important;
+}
+
+.earth-location-popup .leaflet-popup-tip {
+  background: rgba(9, 14, 26, 0.94) !important;
+  border-left: 1px solid rgba(0, 240, 255, 0.45) !important;
+  border-top: 1px solid rgba(0, 240, 255, 0.45) !important;
+}
+
+.earth-location-popup .leaflet-popup-close-button {
+  color: #94a3b8 !important;
+  padding: 6px 8px 0 0 !important;
+}
+
+.earth-location-popup .leaflet-popup-close-button:hover {
+  color: #00f0ff !important;
+}
+
+/* Utility classes */
+.tag-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 12px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.location-tag-badge {
+  font-size: 9px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 

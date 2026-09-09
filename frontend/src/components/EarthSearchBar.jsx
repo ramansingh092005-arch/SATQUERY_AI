@@ -1,72 +1,119 @@
-import React, { useState } from 'react';
-import { Search, MapPin, Sparkles, Navigation, X } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Search, MapPin, Globe, Navigation, X, Loader2 } from 'lucide-react';
+import { searchLocations, FEATURED_LOCATIONS, parseCoordinates, formatShortCoords } from '../services/geocoding';
 
-const LANDMARKS = [
-  { name: 'Mount Everest, Himalayas', lat: 27.9881, lng: 86.9250, zoom: 13, tag: '3D Terrain' },
-  { name: 'Grand Canyon, Arizona', lat: 36.1069, lng: -112.1129, zoom: 13, tag: 'Geology' },
-  { name: 'Palm Jumeirah, Dubai', lat: 25.1124, lng: 55.1390, zoom: 14, tag: 'Coastal' },
-  { name: 'Great Pyramids of Giza', lat: 29.9792, lng: 31.1342, zoom: 16, tag: 'Archaeology' },
-  { name: 'Tokyo Bay, Japan', lat: 35.6191, lng: 139.7514, zoom: 13, tag: 'Port' },
-  { name: 'New Delhi (Sample Scene)', lat: 28.6500, lng: 77.2500, zoom: 12, tag: 'Urban' }
-];
-
-export default function EarthSearchBar({ onFlyTo, activeImage }) {
+export default function EarthSearchBar({ onFlyTo, activeImage, apiBase = 'http://localhost:8000' }) {
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [results, setResults] = useState(FEATURED_LOCATIONS);
+  const dropdownRef = useRef(null);
+
+  // Debounced search for locations across the world
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setResults(FEATURED_LOCATIONS);
+      setIsLoading(false);
+      return;
+    }
+
+    const coordObj = parseCoordinates(trimmed);
+    if (coordObj) {
+      setResults([coordObj]);
+      setIsLoading(false);
+      return;
+    }
+
+    if (trimmed.length < 2) {
+      setResults(FEATURED_LOCATIONS);
+      return;
+    }
+
+    setIsLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const found = await searchLocations(trimmed, apiBase, 6);
+        setResults(found.length > 0 ? found : []);
+      } catch (err) {
+        console.warn('EarthSearchBar geocode error:', err);
+      } finally {
+        setIsLoading(false);
+      }
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [query, apiBase]);
+
+  // Outside click listener
+  useEffect(() => {
+    const handleOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   const handleSelect = (item) => {
-    onFlyTo(item.lat, item.lng, item.zoom);
+    onFlyTo?.(item.lat, item.lng, item.zoom || 14, item);
     setQuery(item.name);
     setIsOpen(false);
   };
 
   const handleCustomSubmit = (e) => {
     e.preventDefault();
-    if (!query.trim()) return;
+    const trimmed = query.trim();
+    if (!trimmed) return;
 
     // Check if input is "lat, lng"
-    const coordParts = query.split(',').map(s => parseFloat(s.trim()));
-    if (coordParts.length === 2 && !isNaN(coordParts[0]) && !isNaN(coordParts[1])) {
-      onFlyTo(coordParts[0], coordParts[1], 13);
-      setIsOpen(false);
+    const coordObj = parseCoordinates(trimmed);
+    if (coordObj) {
+      handleSelect(coordObj);
       return;
     }
 
-    // Match landmark
-    const found = LANDMARKS.find(l => l.name.toLowerCase().includes(query.toLowerCase()));
-    if (found) {
-      handleSelect(found);
+    if (results.length > 0) {
+      handleSelect(results[0]);
     }
   };
 
   return (
-    <div style={{
-      position: 'absolute',
-      top: '16px',
-      left: '390px',
-      zIndex: 850,
-      width: '320px',
-      pointerEvents: 'auto'
-    }}>
+    <div 
+      ref={dropdownRef}
+      style={{
+        position: 'absolute',
+        top: '16px',
+        left: '390px',
+        zIndex: 850,
+        width: '360px',
+        pointerEvents: 'auto'
+      }}
+    >
       {/* Search Input Bar */}
       <form onSubmit={handleCustomSubmit} style={{ position: 'relative' }}>
         <div style={{
           display: 'flex',
           alignItems: 'center',
           gap: '10px',
-          background: 'rgba(11, 17, 30, 0.88)',
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
-          border: '1.5px solid rgba(255, 255, 255, 0.15)',
+          background: 'rgba(11, 17, 30, 0.94)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          border: '1.5px solid rgba(0, 240, 255, 0.35)',
           borderRadius: isOpen ? '16px 16px 0 0' : '24px',
           padding: '8px 14px',
-          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.45)',
+          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.6), 0 0 16px rgba(0, 240, 255, 0.15)',
           transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
         }}>
-          <Search size={16} color="var(--cyan-core)" />
+          {isLoading ? (
+            <Loader2 size={16} color="var(--cyan-core)" className="spin" />
+          ) : (
+            <Globe size={16} color="var(--cyan-core)" />
+          )}
           <input
             type="text"
-            placeholder="Explore Earth or jump to lat, lng..."
+            placeholder="Search any location in the world..."
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -87,66 +134,93 @@ export default function EarthSearchBar({ onFlyTo, activeImage }) {
             <button
               type="button"
               onClick={() => { setQuery(''); setIsOpen(false); }}
-              style={{ background: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer' }}
+              style={{ background: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer', padding: '2px' }}
             >
               <X size={14} />
             </button>
           )}
         </div>
 
-        {/* Dropdown list of Landmarks */}
+        {/* Dropdown list of Worldwide Locations */}
         {isOpen && (
           <div style={{
             position: 'absolute',
             top: '100%',
             left: 0,
             right: 0,
-            background: 'rgba(9, 14, 26, 0.95)',
-            backdropFilter: 'blur(20px)',
-            WebkitBackdropFilter: 'blur(20px)',
-            border: '1.5px solid rgba(255, 255, 255, 0.15)',
+            background: 'rgba(9, 14, 26, 0.97)',
+            backdropFilter: 'blur(24px)',
+            WebkitBackdropFilter: 'blur(24px)',
+            border: '1.5px solid rgba(0, 240, 255, 0.35)',
             borderTop: 'none',
             borderRadius: '0 0 16px 16px',
-            boxShadow: '0 16px 36px rgba(0, 0, 0, 0.6)',
-            padding: '6px',
-            maxHeight: '260px',
+            boxShadow: '0 16px 36px rgba(0, 0, 0, 0.75)',
+            padding: '8px',
+            maxHeight: '300px',
             overflowY: 'auto'
           }}>
-            <div style={{ padding: '6px 10px', fontSize: '10px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              Suggested Google Earth Locations
+            <div style={{ 
+              display: 'flex', 
+              justifyContent: 'space-between',
+              padding: '4px 8px', 
+              fontSize: '10px', 
+              fontWeight: '700', 
+              color: 'var(--text-muted)', 
+              textTransform: 'uppercase', 
+              letterSpacing: '0.05em' 
+            }}>
+              <span>Worldwide Locations</span>
+              {isLoading && <span style={{ color: 'var(--cyan-core)' }}>Searching...</span>}
             </div>
 
-            {LANDMARKS.map((item, idx) => (
-              <div
-                key={idx}
-                onClick={() => handleSelect(item)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '8px 10px',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-                className="earth-dropdown-item"
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <MapPin size={14} color="var(--cyan-core)" />
-                  <span style={{ fontSize: '12px', color: '#f1f5f9', fontWeight: '500' }}>{item.name}</span>
-                </div>
-                <span style={{
-                  fontSize: '10px',
-                  padding: '2px 6px',
-                  borderRadius: '6px',
-                  background: 'rgba(0, 240, 255, 0.1)',
-                  color: 'var(--cyan-core)',
-                  border: '1px solid rgba(0, 240, 255, 0.2)'
-                }}>
-                  {item.tag}
-                </span>
+            {results.length === 0 ? (
+              <div style={{ padding: '12px', textAlign: 'center', fontSize: '11px', color: 'var(--text-muted)' }}>
+                No global locations found.
               </div>
-            ))}
+            ) : (
+              results.map((item, idx) => (
+                <div
+                  key={item.id || idx}
+                  onClick={() => handleSelect(item)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '8px 10px',
+                    borderRadius: '8px',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease'
+                  }}
+                  className="earth-dropdown-item"
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', overflow: 'hidden' }}>
+                    <MapPin size={14} color="var(--cyan-core)" style={{ flexShrink: 0 }} />
+                    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                      <span style={{ fontSize: '12px', color: '#f1f5f9', fontWeight: '500' }}>
+                        {item.name}
+                      </span>
+                      {item.subtitle && (
+                        <span style={{ fontSize: '10px', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {item.subtitle}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <span style={{
+                    fontSize: '9px',
+                    padding: '2px 6px',
+                    borderRadius: '6px',
+                    background: 'rgba(0, 240, 255, 0.1)',
+                    color: 'var(--cyan-core)',
+                    border: '1px solid rgba(0, 240, 255, 0.2)',
+                    flexShrink: 0,
+                    textTransform: 'uppercase'
+                  }}>
+                    {item.type || item.tag || 'Place'}
+                  </span>
+                </div>
+              ))
+            )}
           </div>
         )}
       </form>

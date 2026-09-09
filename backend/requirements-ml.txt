@@ -1,9 +1,10 @@
 -r requirements-base.txt
 
-torch==2.4.1
-torchvision==0.19.1
-ultralytics==8.3.0
-segmentation-models-pytorch==0.3.4
+torch>=2.14.0
+torchvision>=0.29.0
+ultralytics>=8.4.0
+opencv-python-headless>=5.0.0
+shapely>=2.0.0
 
 transformers==4.45.1
 peft==0.13.0
