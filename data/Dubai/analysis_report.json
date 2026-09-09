@@ -1,0 +1,53 @@
+{
+  "city": "Dubai",
+  "country": "United Arab Emirates",
+  "bounds_wgs84": [
+    55.15,
+    25.05,
+    55.35,
+    25.25
+  ],
+  "utm_projection": "EPSG:32640",
+  "spatial_resolution": "~43.5 meters/pixel",
+  "scene_area_km2": 446.75,
+  "landcover_breakdown": {
+    "urban_buildup_percent": 16.9,
+    "water_bodies_percent": 41.2,
+    "vegetation_canopy_percent": 8.2,
+    "bare_soil_desert_percent": 33.7
+  },
+  "radar_telemetry": {
+    "sensor": "Sentinel-1 C-band SAR (VV Polarized)",
+    "mean_urban_intensity_dn": 184.6,
+    "mean_water_intensity_dn": 23.5,
+    "double_bounce_contrast_ratio": 7.86,
+    "structural_density_rating": "Moderate"
+  },
+  "vegetation_telemetry": {
+    "mean_canopy_ndvi": 0.609,
+    "canopy_vitality_index": "Robust photosynthetic health"
+  },
+  "key_landmarks": [
+    {
+      "name": "Palm Jumeirah",
+      "lat": 25.112,
+      "lng": 55.139
+    },
+    {
+      "name": "Burj Khalifa / Downtown Dubai",
+      "lat": 25.1972,
+      "lng": 55.2744
+    },
+    {
+      "name": "Dubai Creek Historic Port",
+      "lat": 25.26,
+      "lng": 55.31
+    },
+    {
+      "name": "Jebel Ali Industrial Zone",
+      "lat": 25.0,
+      "lng": 55.1
+    }
+  ],
+  "ai_analytical_summary": "Geospatial analysis of Dubai reveals a total surveyed area of 446.75 km\u00b2. Urban build-up represents 16.9% of the landscape with strong SAR double-bounce backscatter (mean DN: 184.6). Water bodies cover 41.2%, while green vegetation canopy accounts for 8.2% with healthy mean NDVI of 0.609. Arid desert conditions surround the urban core."
+}

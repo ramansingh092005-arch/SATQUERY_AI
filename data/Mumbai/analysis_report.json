@@ -1,0 +1,53 @@
+{
+  "city": "Mumbai",
+  "country": "India",
+  "bounds_wgs84": [
+    72.8,
+    18.9,
+    72.98,
+    19.15
+  ],
+  "utm_projection": "EPSG:32643",
+  "spatial_resolution": "~39.1 meters/pixel",
+  "scene_area_km2": 524.62,
+  "landcover_breakdown": {
+    "urban_buildup_percent": 35.1,
+    "water_bodies_percent": 55.6,
+    "vegetation_canopy_percent": 9.4,
+    "bare_soil_desert_percent": 0.0
+  },
+  "radar_telemetry": {
+    "sensor": "Sentinel-1 C-band SAR (VV Polarized)",
+    "mean_urban_intensity_dn": 142.1,
+    "mean_water_intensity_dn": 23.5,
+    "double_bounce_contrast_ratio": 6.05,
+    "structural_density_rating": "High"
+  },
+  "vegetation_telemetry": {
+    "mean_canopy_ndvi": 0.613,
+    "canopy_vitality_index": "Robust photosynthetic health"
+  },
+  "key_landmarks": [
+    {
+      "name": "Marine Drive & Nariman Point",
+      "lat": 18.93,
+      "lng": 72.82
+    },
+    {
+      "name": "Gateway of India & Mumbai Port",
+      "lat": 18.922,
+      "lng": 72.8347
+    },
+    {
+      "name": "Bandra-Worli Sea Link",
+      "lat": 19.03,
+      "lng": 72.815
+    },
+    {
+      "name": "Sanjay Gandhi National Park Margin",
+      "lat": 19.22,
+      "lng": 72.91
+    }
+  ],
+  "ai_analytical_summary": "Geospatial analysis of Mumbai reveals a total surveyed area of 524.62 km\u00b2. Urban build-up represents 35.1% of the landscape with strong SAR double-bounce backscatter (mean DN: 142.1). Water bodies cover 55.6%, while green vegetation canopy accounts for 9.4% with healthy mean NDVI of 0.613. High-density transportation and river infrastructure prominent."
+}

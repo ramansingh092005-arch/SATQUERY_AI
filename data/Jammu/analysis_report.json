@@ -1,0 +1,91 @@
+{
+  "city": "Jammu",
+  "state_province": "Jammu and Kashmir",
+  "country": "India",
+  "coordinates": {
+    "latitude": 32.7266,
+    "longitude": 74.857,
+    "bounds_wgs84": [
+      74.8,
+      32.65,
+      74.95,
+      32.78
+    ],
+    "utm_zone": "43N",
+    "utm_epsg": 32643
+  },
+  "spatial_scale": {
+    "total_area_km2": 202.58,
+    "total_area_hectares": 20258.0,
+    "effective_gsd_m_per_pixel": 27.8,
+    "dimensions": {
+      "width": 512,
+      "height": 512,
+      "bands": 3
+    }
+  },
+  "key_landmarks": [
+    {
+      "name": "Tawi River Bridge Corridor",
+      "lat": 32.718,
+      "lng": 74.868
+    },
+    {
+      "name": "Bahu Fort & Heritage Ridge",
+      "lat": 32.729,
+      "lng": 74.876
+    },
+    {
+      "name": "Jammu University Campus",
+      "lat": 32.715,
+      "lng": 74.871
+    },
+    {
+      "name": "Raghunath Bazar Old City Center",
+      "lat": 32.7275,
+      "lng": 74.858
+    },
+    {
+      "name": "Satwari Airport / Defense Zone",
+      "lat": 32.688,
+      "lng": 74.838
+    },
+    {
+      "name": "New South Expressway Expansion",
+      "lat": 32.665,
+      "lng": 74.895
+    }
+  ],
+  "multi_temporal_acquisitions": {
+    "t1_baseline": {
+      "filename": "Jammu_T1_Baseline_2020.tif",
+      "acquisition_year": 2020,
+      "modality": "Optical TrueColor Multispectral",
+      "description": "Baseline acquisition depicting natural Tawi river flow, historical urban quarter, Bahu Fort ridge, and fallow tracts."
+    },
+    "t2_post_change": {
+      "filename": "Jammu_T2_PostChange_2024.tif",
+      "acquisition_year": 2024,
+      "modality": "Optical TrueColor Multispectral",
+      "description": "Post-expansion acquisition capturing newly engineered Tawi river bridge corridor, southern residential colonies, and eastern industrial logistics warehousing."
+    },
+    "sar_radar": {
+      "filename": "Jammu_SAR_Radar.tif",
+      "sensor": "Sentinel-1 C-Band",
+      "polarization": "VV",
+      "mean_urban_backscatter_dn": 182.4
+    }
+  },
+  "bi_temporal_change_dynamics": {
+    "dominant_transition": "Urban Infrastructure & Commercial Logistics Expansion",
+    "changed_area_hectares": 1370.68,
+    "changed_area_km2": 13.71,
+    "scene_change_percentage": 6.77,
+    "primary_changes": [
+      "New 4-lane bridge and elevated expressway connection across Tawi river corridor (Sector North-Central)",
+      "Rapid conversion of fallow land to high-density residential colonies (South-Western sector)",
+      "Construction of modern logistics warehouses and structural sheds on eastern peripheral road",
+      "Riparian zone stabilization and dry seasonal silt deposition along Tawi embankment"
+    ]
+  }
+}

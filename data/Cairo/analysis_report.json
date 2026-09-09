@@ -1,0 +1,53 @@
+{
+  "city": "Cairo",
+  "country": "Egypt",
+  "bounds_wgs84": [
+    31.18,
+    29.95,
+    31.35,
+    30.12
+  ],
+  "utm_projection": "EPSG:32636",
+  "spatial_resolution": "~37.0 meters/pixel",
+  "scene_area_km2": 308.97,
+  "landcover_breakdown": {
+    "urban_buildup_percent": 17.9,
+    "water_bodies_percent": 7.0,
+    "vegetation_canopy_percent": 26.1,
+    "bare_soil_desert_percent": 49.0
+  },
+  "radar_telemetry": {
+    "sensor": "Sentinel-1 C-band SAR (VV Polarized)",
+    "mean_urban_intensity_dn": 179.7,
+    "mean_water_intensity_dn": 23.6,
+    "double_bounce_contrast_ratio": 7.61,
+    "structural_density_rating": "Moderate"
+  },
+  "vegetation_telemetry": {
+    "mean_canopy_ndvi": 0.624,
+    "canopy_vitality_index": "Robust photosynthetic health"
+  },
+  "key_landmarks": [
+    {
+      "name": "River Nile Delta Axis",
+      "lat": 30.0444,
+      "lng": 31.2357
+    },
+    {
+      "name": "Giza Plateau & Monuments",
+      "lat": 29.9792,
+      "lng": 31.1342
+    },
+    {
+      "name": "New Cairo Urban Expansion",
+      "lat": 30.03,
+      "lng": 31.47
+    },
+    {
+      "name": "Old Cairo Historic District",
+      "lat": 30.006,
+      "lng": 31.23
+    }
+  ],
+  "ai_analytical_summary": "Geospatial analysis of Cairo reveals a total surveyed area of 308.97 km\u00b2. Urban build-up represents 17.9% of the landscape with strong SAR double-bounce backscatter (mean DN: 179.7). Water bodies cover 7.0%, while green vegetation canopy accounts for 26.1% with healthy mean NDVI of 0.624. Arid desert conditions surround the urban core."
+}

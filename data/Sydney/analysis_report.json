@@ -1,0 +1,53 @@
+{
+  "city": "Sydney",
+  "country": "Australia",
+  "bounds_wgs84": [
+    151.15,
+    -33.92,
+    151.28,
+    -33.82
+  ],
+  "utm_projection": "EPSG:32756",
+  "spatial_resolution": "~28.3 meters/pixel",
+  "scene_area_km2": 133.4,
+  "landcover_breakdown": {
+    "urban_buildup_percent": 52.2,
+    "water_bodies_percent": 19.3,
+    "vegetation_canopy_percent": 28.4,
+    "bare_soil_desert_percent": 0.0
+  },
+  "radar_telemetry": {
+    "sensor": "Sentinel-1 C-band SAR (VV Polarized)",
+    "mean_urban_intensity_dn": 137.4,
+    "mean_water_intensity_dn": 23.5,
+    "double_bounce_contrast_ratio": 5.85,
+    "structural_density_rating": "High"
+  },
+  "vegetation_telemetry": {
+    "mean_canopy_ndvi": 0.628,
+    "canopy_vitality_index": "Robust photosynthetic health"
+  },
+  "key_landmarks": [
+    {
+      "name": "Sydney Harbour & Opera House",
+      "lat": -33.8568,
+      "lng": 151.2153
+    },
+    {
+      "name": "Sydney Harbour Bridge",
+      "lat": -33.8523,
+      "lng": 151.2108
+    },
+    {
+      "name": "Royal Botanic Garden",
+      "lat": -33.8642,
+      "lng": 151.2166
+    },
+    {
+      "name": "Port Jackson Estuary",
+      "lat": -33.84,
+      "lng": 151.24
+    }
+  ],
+  "ai_analytical_summary": "Geospatial analysis of Sydney reveals a total surveyed area of 133.4 km\u00b2. Urban build-up represents 52.2% of the landscape with strong SAR double-bounce backscatter (mean DN: 137.4). Water bodies cover 19.3%, while green vegetation canopy accounts for 28.4% with healthy mean NDVI of 0.628. High-density transportation and river infrastructure prominent."
+}

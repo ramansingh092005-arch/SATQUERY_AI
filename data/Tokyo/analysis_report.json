@@ -1,0 +1,53 @@
+{
+  "city": "Tokyo",
+  "country": "Japan",
+  "bounds_wgs84": [
+    139.65,
+    35.62,
+    139.85,
+    35.76
+  ],
+  "utm_projection": "EPSG:32654",
+  "spatial_resolution": "~43.5 meters/pixel",
+  "scene_area_km2": 281.07,
+  "landcover_breakdown": {
+    "urban_buildup_percent": 52.7,
+    "water_bodies_percent": 33.0,
+    "vegetation_canopy_percent": 14.3,
+    "bare_soil_desert_percent": 0.0
+  },
+  "radar_telemetry": {
+    "sensor": "Sentinel-1 C-band SAR (VV Polarized)",
+    "mean_urban_intensity_dn": 143.4,
+    "mean_water_intensity_dn": 23.5,
+    "double_bounce_contrast_ratio": 6.1,
+    "structural_density_rating": "High"
+  },
+  "vegetation_telemetry": {
+    "mean_canopy_ndvi": 0.618,
+    "canopy_vitality_index": "Robust photosynthetic health"
+  },
+  "key_landmarks": [
+    {
+      "name": "Tokyo Bay / Odaiba Port",
+      "lat": 35.63,
+      "lng": 139.78
+    },
+    {
+      "name": "Sumida River Corridor",
+      "lat": 35.71,
+      "lng": 139.8
+    },
+    {
+      "name": "Shinjuku Skyscraper District",
+      "lat": 35.69,
+      "lng": 139.7
+    },
+    {
+      "name": "Imperial Palace Gardens",
+      "lat": 35.685,
+      "lng": 139.752
+    }
+  ],
+  "ai_analytical_summary": "Geospatial analysis of Tokyo reveals a total surveyed area of 281.07 km\u00b2. Urban build-up represents 52.7% of the landscape with strong SAR double-bounce backscatter (mean DN: 143.4). Water bodies cover 33.0%, while green vegetation canopy accounts for 14.3% with healthy mean NDVI of 0.618. High-density transportation and river infrastructure prominent."
+}

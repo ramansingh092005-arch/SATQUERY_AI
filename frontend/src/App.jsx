@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import MapViewer from './components/MapViewer';
+import SideBySideMapViewer from './components/SideBySideMapViewer';
 import EarthControls from './components/EarthControls';
 import EarthTelemetry from './components/EarthTelemetry';
 import NaturalLanguageQueryBar from './components/NaturalLanguageQueryBar';
@@ -30,7 +31,9 @@ import {
   Send,
   MessageSquare,
   HelpCircle,
-  Loader2
+  Loader2,
+  ArrowRightLeft,
+  GitCompare
 } from 'lucide-react';
 
 const API_BASE = `http://${window.location.hostname}:8000`;
@@ -78,6 +81,9 @@ export default function App() {
   const [changeImageId2, setChangeImageId2] = useState('');
   const [changeThreshold, setChangeThreshold] = useState(0.4);
   const [changeResult, setChangeResult] = useState(null);
+  const [isSideBySide, setIsSideBySide] = useState(false);
+  const [sideBySideImage1, setSideBySideImage1] = useState(null);
+  const [sideBySideImage2, setSideBySideImage2] = useState(null);
 
   // Phase 5 VLM Q&A & Scene Summary States
   const [aiQuestion, setAiQuestion] = useState('');
@@ -376,6 +382,25 @@ export default function App() {
     }
   };
 
+  // Load Jammu Bi-Temporal Pair Helper
+  const handleLoadJammuPair = () => {
+    setSelectedCity('Jammu');
+    const jammuT1 = images.find(i => (i.city || '').toLowerCase() === 'jammu' && (i.filename || '').includes('T1'));
+    const jammuT2 = images.find(i => (i.city || '').toLowerCase() === 'jammu' && (i.filename || '').includes('T2'));
+    if (jammuT1) {
+      setActiveImage(jammuT1);
+    }
+    if (jammuT2) {
+      setChangeImageId2(jammuT2.id);
+    }
+    setActiveTab('vision');
+    setVisionTask('change');
+    setVisionMessage({
+      type: 'success',
+      text: 'Loaded Jammu Bi-Temporal Pair: T1 (Baseline 2020) & T2 (Post-Change 2024).'
+    });
+  };
+
   // Phase 3 Change Detection Handler
   const handleChangeDetection = async () => {
     if (!activeImage || !changeImageId2) {
@@ -385,7 +410,7 @@ export default function App() {
     setVisionLoading(true);
     setVisionMessage(null);
     try {
-      const res = await fetch(`${API_BASE}/change-detection`, {
+      const res = await fetch(`${API_BASE}/change-detection/detect`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -399,11 +424,19 @@ export default function App() {
         const data = await res.json();
         setChangeResult(data);
         setVectorOverlay(data.geojson);
+
+        // Setup and launch Synchronized Side-by-Side Dual View
+        const img1 = activeImage;
+        const img2 = images.find(i => i.id === changeImageId2);
+        setSideBySideImage1(img1);
+        setSideBySideImage2(img2);
+        setIsSideBySide(true);
+
         setVisionMessage({
           type: 'success',
           text: data.change_detected
-            ? `Change detected: ${data.total_features} regions (${data.change_area_hectares} ha)`
-            : 'No significant changes detected across acquisitions'
+            ? `Change detected: ${data.total_features} regions (${data.change_area_hectares} ha). Synchronized side-by-side view active.`
+            : 'No significant changes detected across acquisitions.'
         });
       } else {
         const err = await res.json();
@@ -445,6 +478,13 @@ export default function App() {
       if (data.geojson) {
         setVectorOverlay(data.geojson);
         mapViewerRef.current?.fitGeoJson(data.geojson);
+      }
+      const img1 = images.find(i => i.id === res.execution?.image_id_1) || activeImage;
+      const img2 = images.find(i => i.id === res.execution?.image_id_2) || (changeImageId2 ? images.find(i => i.id === changeImageId2) : null);
+      if (img1 && img2) {
+        setSideBySideImage1(img1);
+        setSideBySideImage2(img2);
+        setIsSideBySide(true);
       }
     } else if (task === 'vqa_caption') {
       if (data.geojson) {
@@ -829,7 +869,7 @@ export default function App() {
                       paddingBottom: '4px',
                       scrollbarWidth: 'none'
                     }}>
-                      {['All', 'Nagpur', 'Delhi', 'Mumbai', 'Tokyo', 'Dubai', 'New York', 'Paris', 'Cairo', 'Sydney'].map((c) => {
+                      {['All', 'Jammu', 'Nagpur', 'Delhi', 'Mumbai', 'Tokyo', 'Dubai', 'New York', 'Paris', 'Cairo', 'Sydney'].map((c) => {
                         const isCityActive = selectedCity.toLowerCase() === c.toLowerCase();
                         return (
                           <button
@@ -1733,6 +1773,28 @@ export default function App() {
                           Detects structural and building changes across multi-date acquisitions with sub-pixel co-registration.
                         </p>
 
+                        {/* Quick Load Jammu Bi-Temporal Pair */}
+                        <button
+                          onClick={handleLoadJammuPair}
+                          style={{
+                            background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(239, 68, 68, 0.15))',
+                            border: '1px solid rgba(0, 240, 255, 0.35)',
+                            borderRadius: '8px',
+                            padding: '8px 10px',
+                            color: '#fff',
+                            fontSize: '11px',
+                            fontWeight: '700',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px'
+                          }}
+                        >
+                          <GitCompare size={14} color="var(--cyan-core)" />
+                          <span>⚡ Load Jammu Pair (T1 & T2)</span>
+                        </button>
+
                         <div>
                           <label style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
                             Comparison Image (T2 Post-Acquisition):
@@ -1789,6 +1851,38 @@ export default function App() {
                           }}
                         >
                           {visionLoading ? 'Analyzing Change Dynamics...' : 'Run Bi-Temporal Change Detection'}
+                        </button>
+
+                        {/* Side-by-Side Dual Viewport Toggle */}
+                        <button
+                          onClick={() => {
+                            if (!activeImage || !changeImageId2) {
+                              setVisionMessage({ type: 'info', text: 'Select both T1 and T2 images to open Side-by-Side view.' });
+                              return;
+                            }
+                            const img1 = activeImage;
+                            const img2 = images.find(i => i.id === changeImageId2);
+                            setSideBySideImage1(img1);
+                            setSideBySideImage2(img2);
+                            setIsSideBySide(!isSideBySide);
+                          }}
+                          style={{
+                            background: isSideBySide ? 'rgba(0, 240, 255, 0.2)' : 'rgba(255, 255, 255, 0.06)',
+                            border: `1px solid ${isSideBySide ? 'var(--cyan-core)' : 'var(--border-subtle)'}`,
+                            borderRadius: '8px',
+                            padding: '8px 12px',
+                            color: isSideBySide ? 'var(--cyan-core)' : '#cbd5e1',
+                            fontWeight: '600',
+                            fontSize: '11px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px'
+                          }}
+                        >
+                          <ArrowRightLeft size={14} />
+                          <span>{isSideBySide ? 'Exit Side-by-Side View' : '↔️ Open Side-by-Side Dual View'}</span>
                         </button>
 
                         {/* Change Detection Summary Results */}
@@ -2228,36 +2322,49 @@ export default function App() {
 
         {/* Center Interactive Map View */}
         <main style={{ width: '100%', height: '100%', position: 'relative', overflow: 'hidden' }}>
-          <MapViewer
-            ref={mapViewerRef}
-            activeImage={activeImage}
-            activeBasemap={activeBasemap}
-            opacity={opacity}
-            is3DMode={is3DMode}
-            vectorOverlay={vectorOverlay}
-            onTelemetryUpdate={setTelemetry}
-            apiBaseUrl={API_BASE}
-          />
+          {isSideBySide && sideBySideImage1 && sideBySideImage2 ? (
+            <SideBySideMapViewer
+              image1={sideBySideImage1}
+              image2={sideBySideImage2}
+              changeResult={changeResult}
+              activeBasemap={activeBasemap}
+              onClose={() => setIsSideBySide(false)}
+              apiBaseUrl={API_BASE}
+            />
+          ) : (
+            <>
+              <MapViewer
+                ref={mapViewerRef}
+                activeImage={activeImage}
+                activeBasemap={activeBasemap}
+                opacity={opacity}
+                is3DMode={is3DMode}
+                vectorOverlay={vectorOverlay}
+                onTelemetryUpdate={setTelemetry}
+                apiBaseUrl={API_BASE}
+              />
 
-          {/* Google Earth 3D Compass & Navigation Controls */}
-          <EarthControls
-            is3DMode={is3DMode}
-            onToggle3D={() => setIs3DMode(!is3DMode)}
-            onZoomIn={() => mapViewerRef.current?.zoomIn()}
-            onZoomOut={() => mapViewerRef.current?.zoomOut()}
-            onResetNorth={() => mapViewerRef.current?.resetNorth()}
-            onCenterScene={() => mapViewerRef.current?.centerActiveScene()}
-            isFullscreen={isFullscreen}
-            onToggleFullscreen={toggleFullscreen}
-            hasActiveScene={Boolean(activeImage?.bounds)}
-          />
+              {/* Google Earth 3D Compass & Navigation Controls */}
+              <EarthControls
+                is3DMode={is3DMode}
+                onToggle3D={() => setIs3DMode(!is3DMode)}
+                onZoomIn={() => mapViewerRef.current?.zoomIn()}
+                onZoomOut={() => mapViewerRef.current?.zoomOut()}
+                onResetNorth={() => mapViewerRef.current?.resetNorth()}
+                onCenterScene={() => mapViewerRef.current?.centerActiveScene()}
+                isFullscreen={isFullscreen}
+                onToggleFullscreen={toggleFullscreen}
+                hasActiveScene={Boolean(activeImage?.bounds)}
+              />
 
-          {/* Google Earth Live Telemetry Bar */}
-          <EarthTelemetry
-            telemetry={telemetry}
-            is3DMode={is3DMode}
-            activeBasemapName={activeBasemap}
-          />
+              {/* Google Earth Live Telemetry Bar */}
+              <EarthTelemetry
+                telemetry={telemetry}
+                is3DMode={is3DMode}
+                activeBasemapName={activeBasemap}
+              />
+            </>
+          )}
         </main>
       </div>
 

@@ -1,0 +1,53 @@
+{
+  "city": "New York",
+  "country": "United States",
+  "bounds_wgs84": [
+    -74.05,
+    40.68,
+    -73.9,
+    40.82
+  ],
+  "utm_projection": "EPSG:32618",
+  "spatial_resolution": "~32.6 meters/pixel",
+  "scene_area_km2": 196.82,
+  "landcover_breakdown": {
+    "urban_buildup_percent": 56.6,
+    "water_bodies_percent": 30.2,
+    "vegetation_canopy_percent": 13.2,
+    "bare_soil_desert_percent": 0.0
+  },
+  "radar_telemetry": {
+    "sensor": "Sentinel-1 C-band SAR (VV Polarized)",
+    "mean_urban_intensity_dn": 143.8,
+    "mean_water_intensity_dn": 23.5,
+    "double_bounce_contrast_ratio": 6.12,
+    "structural_density_rating": "Very High"
+  },
+  "vegetation_telemetry": {
+    "mean_canopy_ndvi": 0.614,
+    "canopy_vitality_index": "Robust photosynthetic health"
+  },
+  "key_landmarks": [
+    {
+      "name": "Manhattan Peninsula",
+      "lat": 40.75,
+      "lng": -73.98
+    },
+    {
+      "name": "Central Park",
+      "lat": 40.7829,
+      "lng": -73.9654
+    },
+    {
+      "name": "Hudson River Shipping Channel",
+      "lat": 40.74,
+      "lng": -74.02
+    },
+    {
+      "name": "Brooklyn Waterfront & Bridge",
+      "lat": 40.7061,
+      "lng": -73.9969
+    }
+  ],
+  "ai_analytical_summary": "Geospatial analysis of New York reveals a total surveyed area of 196.82 km\u00b2. Urban build-up represents 56.6% of the landscape with strong SAR double-bounce backscatter (mean DN: 143.8). Water bodies cover 30.2%, while green vegetation canopy accounts for 13.2% with healthy mean NDVI of 0.614. High-density transportation and river infrastructure prominent."
+}

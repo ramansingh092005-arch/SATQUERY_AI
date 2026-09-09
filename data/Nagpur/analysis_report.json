@@ -1,0 +1,58 @@
+{
+  "city": "Nagpur",
+  "country": "India",
+  "bounds_wgs84": [
+    79.02,
+    21.05,
+    79.14,
+    21.2
+  ],
+  "utm_projection": "EPSG:32644",
+  "spatial_resolution": "~23.4 meters/pixel",
+  "scene_area_km2": 207.07,
+  "landcover_breakdown": {
+    "urban_buildup_percent": 56.0,
+    "water_bodies_percent": 39.1,
+    "vegetation_canopy_percent": 4.8,
+    "bare_soil_desert_percent": 0.0
+  },
+  "radar_telemetry": {
+    "sensor": "Sentinel-1 C-band SAR (VV Polarized)",
+    "mean_urban_intensity_dn": 183.4,
+    "mean_water_intensity_dn": 21.6,
+    "double_bounce_contrast_ratio": 8.49,
+    "structural_density_rating": "High Urban Agglomeration"
+  },
+  "vegetation_telemetry": {
+    "mean_canopy_ndvi": 0.541,
+    "canopy_vitality_index": "Robust agricultural and garden canopy"
+  },
+  "key_landmarks": [
+    {
+      "name": "Zero Mile Stone (Geographical Center of India)",
+      "lat": 21.1498,
+      "lng": 79.0806
+    },
+    {
+      "name": "Sitabuldi Fort Heritage Complex",
+      "lat": 21.1465,
+      "lng": 79.0833
+    },
+    {
+      "name": "Futala Lake Waterfront",
+      "lat": 21.155,
+      "lng": 79.043
+    },
+    {
+      "name": "Ambazari Lake & Garden Basin",
+      "lat": 21.129,
+      "lng": 79.044
+    },
+    {
+      "name": "MIHAN Special Economic Zone / Cargo Hub",
+      "lat": 21.05,
+      "lng": 79.05
+    }
+  ],
+  "ai_analytical_summary": "Geospatial analysis of Nagpur (the Winter Capital of Maharashtra & Geographical Center of India) covers 207.07 km\u00b2. Urban build-up accounts for 56.0% of the territory with high radar backscatter density. Water retention reservoirs (Futala & Ambazari lakes) represent 39.1% with low radar backscatter. Surrounding agricultural and suburban canopy covers 4.8% with mean NDVI of 0.541."
+}

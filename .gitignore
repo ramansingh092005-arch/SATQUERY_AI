@@ -25,9 +25,13 @@ ENV/
 *.img
 Sample_image.tif
 data/*
+!data/*/
+data/cache/
+!data/**/analysis_report.json
 !data/.gitkeep
 !data/README.md
 backend/data/*
+
 !backend/data/.gitkeep
 
 # Large Archives, Datasets & Pickles

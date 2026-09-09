@@ -171,7 +171,16 @@ class TaskDispatcher:
         elif intent == "change":
             target_img_2_id = image_id_2 or routing_plan.get("image_id_2")
             if not target_img_2_id:
-                alt_img = db.query(ImageMetadata).filter(ImageMetadata.id != target_img_id).first()
+                # Prioritize a second acquisition from the SAME city (e.g., T1 vs T2)
+                alt_img = None
+                if img_a.city:
+                    alt_img = db.query(ImageMetadata).filter(
+                        ImageMetadata.id != target_img_id,
+                        ImageMetadata.city == img_a.city
+                    ).first()
+                if not alt_img:
+                    alt_img = db.query(ImageMetadata).filter(ImageMetadata.id != target_img_id).first()
+
                 if alt_img:
                     target_img_2_id = alt_img.id
                 else:

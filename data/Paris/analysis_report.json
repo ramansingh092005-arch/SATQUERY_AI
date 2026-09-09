@@ -1,0 +1,53 @@
+{
+  "city": "Paris",
+  "country": "France",
+  "bounds_wgs84": [
+    2.25,
+    48.8,
+    2.45,
+    48.92
+  ],
+  "utm_projection": "EPSG:32631",
+  "spatial_resolution": "~43.5 meters/pixel",
+  "scene_area_km2": 195.69,
+  "landcover_breakdown": {
+    "urban_buildup_percent": 60.8,
+    "water_bodies_percent": 8.0,
+    "vegetation_canopy_percent": 31.2,
+    "bare_soil_desert_percent": 0.0
+  },
+  "radar_telemetry": {
+    "sensor": "Sentinel-1 C-band SAR (VV Polarized)",
+    "mean_urban_intensity_dn": 138.4,
+    "mean_water_intensity_dn": 23.5,
+    "double_bounce_contrast_ratio": 5.89,
+    "structural_density_rating": "Very High"
+  },
+  "vegetation_telemetry": {
+    "mean_canopy_ndvi": 0.628,
+    "canopy_vitality_index": "Robust photosynthetic health"
+  },
+  "key_landmarks": [
+    {
+      "name": "Seine River Meander",
+      "lat": 48.8566,
+      "lng": 2.33
+    },
+    {
+      "name": "Eiffel Tower / Champ de Mars",
+      "lat": 48.8584,
+      "lng": 2.2945
+    },
+    {
+      "name": "Bois de Boulogne Forest",
+      "lat": 48.8624,
+      "lng": 2.2492
+    },
+    {
+      "name": "La D\u00e9fense Business Highrises",
+      "lat": 48.892,
+      "lng": 2.238
+    }
+  ],
+  "ai_analytical_summary": "Geospatial analysis of Paris reveals a total surveyed area of 195.69 km\u00b2. Urban build-up represents 60.8% of the landscape with strong SAR double-bounce backscatter (mean DN: 138.4). Water bodies cover 8.0%, while green vegetation canopy accounts for 31.2% with healthy mean NDVI of 0.628. High-density transportation and river infrastructure prominent."
+}
