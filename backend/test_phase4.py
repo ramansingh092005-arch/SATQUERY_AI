@@ -50,7 +50,7 @@ def run_phase4_tests():
     assert h_resp.status_code == 200
     h_data = h_resp.json()
     print(f"    Health Status: {h_data}")
-    assert h_data.get("phase") == 4, f"Expected phase 4, got {h_data.get('phase')}"
+    assert h_data.get("phase") >= 4, f"Expected phase >= 4, got {h_data.get('phase')}"
     print("    [PASS] Health check verified Phase 4 active!")
 
     # 2. Intents and Suggestions

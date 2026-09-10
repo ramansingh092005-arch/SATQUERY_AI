@@ -7,14 +7,97 @@ import re
 import logging
 from typing import Dict, Any, List, Optional, Tuple
 import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
+try:
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.metrics.pairwise import cosine_similarity
+    HAS_SKLEARN = True
+except Exception as e:
+    logging.getLogger("satquery.query.parser").warning(
+        f"scikit-learn / scipy unavailable ({e}). Using built-in lightweight pure-Python TF-IDF."
+    )
+    HAS_SKLEARN = False
 
 from app.modules.query.intents import INTENTS
 
 logger = logging.getLogger("satquery.query.parser")
 
 _PARSER_INSTANCE: Optional["QueryParser"] = None
+
+
+class SimpleTfidfVectorizer:
+    """
+    Zero-dependency, pure-Python/NumPy n-gram TF-IDF vectorizer fallback.
+    Prevents crash on systems where scipy C-extensions are blocked by OS security policy.
+    """
+    def __init__(self, ngram_range=(1, 2)):
+        self.ngram_range = ngram_range
+        self.vocabulary: Dict[str, int] = {}
+        self.idf: np.ndarray = np.array([])
+        self.doc_vectors: Optional[np.ndarray] = None
+
+    def _tokenize(self, text: str) -> List[str]:
+        words = re.findall(r"\b\w+\b", text.lower())
+        tokens = []
+        min_n, max_n = self.ngram_range
+        for n in range(min_n, max_n + 1):
+            for i in range(len(words) - n + 1):
+                tokens.append(" ".join(words[i:i + n]))
+        return tokens
+
+    def fit_transform(self, raw_documents: List[str]) -> np.ndarray:
+        from collections import Counter
+        doc_tokens = [self._tokenize(doc) for doc in raw_documents]
+        vocab_set = set()
+        for tokens in doc_tokens:
+            vocab_set.update(tokens)
+        self.vocabulary = {term: idx for idx, term in enumerate(sorted(vocab_set))}
+
+        num_docs = len(raw_documents)
+        df = np.zeros(len(self.vocabulary), dtype=np.float32)
+        for tokens in doc_tokens:
+            unique_terms = set(tokens)
+            for t in unique_terms:
+                df[self.vocabulary[t]] += 1.0
+
+        # Smooth IDF: log((1 + N) / (1 + df)) + 1
+        self.idf = np.log((1.0 + num_docs) / (1.0 + df)) + 1.0
+
+        # Transform docs
+        vectors = np.zeros((num_docs, len(self.vocabulary)), dtype=np.float32)
+        for i, tokens in enumerate(doc_tokens):
+            counts = Counter(tokens)
+            for t, count in counts.items():
+                col = self.vocabulary[t]
+                vectors[i, col] = count * self.idf[col]
+            norm = np.linalg.norm(vectors[i])
+            if norm > 0:
+                vectors[i] /= norm
+
+        self.doc_vectors = vectors
+        return vectors
+
+    def transform(self, raw_documents: List[str]) -> np.ndarray:
+        from collections import Counter
+        num_docs = len(raw_documents)
+        vectors = np.zeros((num_docs, len(self.vocabulary)), dtype=np.float32)
+        for i, doc in enumerate(raw_documents):
+            tokens = self._tokenize(doc)
+            counts = Counter(tokens)
+            for t, count in counts.items():
+                if t in self.vocabulary:
+                    col = self.vocabulary[t]
+                    vectors[i, col] = count * self.idf[col]
+            norm = np.linalg.norm(vectors[i])
+            if norm > 0:
+                vectors[i] /= norm
+        return vectors
+
+    def similarity(self, query: str, matrix: np.ndarray) -> np.ndarray:
+        q_vec = self.transform([query])[0]
+        q_norm = np.linalg.norm(q_vec)
+        if q_norm == 0 or matrix.size == 0:
+            return np.zeros(matrix.shape[0], dtype=np.float32)
+        return np.dot(matrix, q_vec)
 
 
 class QueryParser:
@@ -37,8 +120,12 @@ class QueryParser:
                 self.corpus_labels.append(intent_name)
 
         # Fallback fast TF-IDF vectorizer (guaranteed instant & offline)
-        self.tfidf_vectorizer = TfidfVectorizer(ngram_range=(1, 2), min_df=1)
-        self.tfidf_matrix = self.tfidf_vectorizer.fit_transform(self.corpus_texts)
+        if HAS_SKLEARN:
+            self.tfidf_vectorizer = TfidfVectorizer(ngram_range=(1, 2), min_df=1)
+            self.tfidf_matrix = self.tfidf_vectorizer.fit_transform(self.corpus_texts)
+        else:
+            self.tfidf_vectorizer = SimpleTfidfVectorizer(ngram_range=(1, 2))
+            self.tfidf_matrix = self.tfidf_vectorizer.fit_transform(self.corpus_texts)
 
         # Lazy-loaded transformer model
         self.st_model = None
@@ -176,8 +263,11 @@ class QueryParser:
                 logger.warning(f"Error during transformer inference: {e}")
 
         # 2. TF-IDF matching (as primary or ensemble booster)
-        q_vec = self.tfidf_vectorizer.transform([query_clean])
-        tfidf_sims = cosine_similarity(q_vec, self.tfidf_matrix)[0]
+        if HAS_SKLEARN:
+            q_vec = self.tfidf_vectorizer.transform([query_clean])
+            tfidf_sims = cosine_similarity(q_vec, self.tfidf_matrix)[0]
+        else:
+            tfidf_sims = self.tfidf_vectorizer.similarity(query_clean, self.tfidf_matrix)
         for label, sim in zip(self.corpus_labels, tfidf_sims):
             scores[label] = max(scores[label], float(sim))
             if engine != "sentence_transformers_minilm":
