@@ -14,6 +14,7 @@ from app.modules.gis.router import router as gis_router
 from app.modules.vlm.router import router as vlm_router
 from app.modules.evidence.router import router as evidence_router
 from app.modules.reliability.router import router as reliability_router
+from app.modules.stac.router import router as stac_router
 
 
 
@@ -100,6 +101,7 @@ app.include_router(gis_router)
 app.include_router(vlm_router)
 app.include_router(evidence_router)
 app.include_router(reliability_router)
+app.include_router(stac_router)
 
 # Mount static evidence storage directory
 EVIDENCE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "data", "evidence"))

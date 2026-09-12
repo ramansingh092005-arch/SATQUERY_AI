@@ -6,9 +6,11 @@ import EarthTelemetry from './components/EarthTelemetry';
 import NaturalLanguageQueryBar from './components/NaturalLanguageQueryBar';
 import SatQueryIntelligenceCard from './components/SatQueryIntelligenceCard';
 import MapRoiToolbar from './components/MapRoiToolbar';
+import StacIngestionModal from './components/StacIngestionModal';
 import { 
   Layers, 
   Upload, 
+  Satellite,
   Globe, 
   Info, 
   Trash2, 
@@ -64,6 +66,9 @@ export default function App() {
   // Interactive Map ROI States (Feature 2)
   const [drawingMode, setDrawingMode] = useState(null); // 'box' | 'polygon' | null
   const [activeRoi, setActiveRoi] = useState(null); // GeoJSON Feature | null
+
+  // Live STAC Satellite Ingestion State (Feature 3)
+  const [isStacModalOpen, setIsStacModalOpen] = useState(false);
 
   // Phase 2 Vision & Fusion States
   const [vectorOverlay, setVectorOverlay] = useState(null);
@@ -691,6 +696,31 @@ export default function App() {
             accept=".tif,.tiff,.geotiff"
             style={{ display: 'none' }}
           />
+
+          {/* Live STAC Satellite Ingestion Button */}
+          <button
+            id="live-stac-btn"
+            onClick={() => setIsStacModalOpen(true)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 16px',
+              borderRadius: '8px',
+              border: '1px solid rgba(168, 85, 247, 0.45)',
+              background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.3) 0%, rgba(99, 102, 241, 0.3) 100%)',
+              color: '#f1f5f9',
+              fontWeight: '600',
+              fontSize: '13px',
+              cursor: 'pointer',
+              boxShadow: '0 0 16px rgba(168, 85, 247, 0.25)',
+              transition: 'all 0.2s',
+              backdropFilter: 'blur(8px)'
+            }}
+          >
+            <Satellite size={16} color="#c084fc" />
+            Live Satellite (STAC)
+          </button>
 
           {/* Upload Button */}
           <button
@@ -2395,6 +2425,24 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {/* Live STAC Satellite Ingestion Modal */}
+      <StacIngestionModal
+        isOpen={isStacModalOpen}
+        onClose={() => setIsStacModalOpen(false)}
+        activeRoi={activeRoi}
+        activeImage={activeImage}
+        onIngestSuccess={(newImage) => {
+          setImages((prev) => [newImage, ...prev.filter(img => img.id !== newImage.id)]);
+          setActiveImage(newImage);
+          setActiveTab('catalog');
+          setTimeout(() => {
+            if (mapViewerRef.current?.centerActiveScene) {
+              mapViewerRef.current.centerActiveScene();
+            }
+          }, 350);
+        }}
+      />
 
       {/* Footer / Status Bar */}
       <footer className="glass-panel" style={{
