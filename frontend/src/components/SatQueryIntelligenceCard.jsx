@@ -321,6 +321,28 @@ export default function SatQueryIntelligenceCard({
             {answer || execution?.summary || 'Task completed successfully.'}
           </div>
 
+          {/* ROI Bounded Banner */}
+          {execution?.roi_active && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                background: 'rgba(0, 240, 255, 0.12)',
+                border: '1px solid rgba(0, 240, 255, 0.35)',
+                borderRadius: '8px',
+                padding: '7px 10px',
+                fontSize: '11px',
+                color: '#38bdf8'
+              }}
+            >
+              <Crosshair size={13} color="var(--cyan-core)" style={{ flexShrink: 0 }} />
+              <div>
+                <strong style={{ color: '#fff' }}>ROI Target Filter:</strong> Queries and detections strictly bounded to drawn polygon.
+              </div>
+            </div>
+          )}
+
           {/* Key Findings List */}
           {key_findings && key_findings.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>

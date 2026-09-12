@@ -5,6 +5,7 @@ import EarthControls from './components/EarthControls';
 import EarthTelemetry from './components/EarthTelemetry';
 import NaturalLanguageQueryBar from './components/NaturalLanguageQueryBar';
 import SatQueryIntelligenceCard from './components/SatQueryIntelligenceCard';
+import MapRoiToolbar from './components/MapRoiToolbar';
 import { 
   Layers, 
   Upload, 
@@ -60,6 +61,10 @@ export default function App() {
   // Phase 4 Natural Language AI Assistant State
   const [queryResult, setQueryResult] = useState(null);
 
+  // Interactive Map ROI States (Feature 2)
+  const [drawingMode, setDrawingMode] = useState(null); // 'box' | 'polygon' | null
+  const [activeRoi, setActiveRoi] = useState(null); // GeoJSON Feature | null
+
   // Phase 2 Vision & Fusion States
   const [vectorOverlay, setVectorOverlay] = useState(null);
   const [visionLoading, setVisionLoading] = useState(false);
@@ -104,6 +109,8 @@ export default function App() {
     setQueryResult(null);
     setVqaChatHistory([]);
     setAiQuestion('');
+    setActiveRoi(null);
+    setDrawingMode(null);
   }, [activeImage?.id]);
 
   // Sync fullscreen change state
@@ -520,7 +527,8 @@ export default function App() {
         body: JSON.stringify({
           text: q,
           image_id: activeImage.id,
-          image_id_2: changeImageId2 || null
+          image_id_2: changeImageId2 || null,
+          roi_geojson: activeRoi || null
         })
       });
 
@@ -557,6 +565,12 @@ export default function App() {
     setVisionMessage(null);
     setChangeResult(null);
     setQueryResult(null);
+  };
+
+  const handleClearRoi = () => {
+    setActiveRoi(null);
+    setDrawingMode(null);
+    setVectorOverlay(null);
   };
 
   return (
@@ -712,6 +726,8 @@ export default function App() {
           apiBase={API_BASE}
           activeImage={activeImage}
           changeImageId2={changeImageId2}
+          activeRoi={activeRoi}
+          onClearRoi={handleClearRoi}
           onQueryResult={handleNaturalLanguageResult}
           onNotify={setVisionMessage}
           onFlyTo={(lat, lng, zoom, placeInfo) => mapViewerRef.current?.flyTo(lat, lng, zoom, placeInfo)}
@@ -2333,6 +2349,14 @@ export default function App() {
             />
           ) : (
             <>
+              {/* Interactive ROI Toolbar for Target Spatial Querying */}
+              <MapRoiToolbar
+                drawingMode={drawingMode}
+                setDrawingMode={setDrawingMode}
+                activeRoi={activeRoi}
+                onClearRoi={handleClearRoi}
+              />
+
               <MapViewer
                 ref={mapViewerRef}
                 activeImage={activeImage}
@@ -2342,6 +2366,10 @@ export default function App() {
                 vectorOverlay={vectorOverlay}
                 onTelemetryUpdate={setTelemetry}
                 apiBaseUrl={API_BASE}
+                drawingMode={drawingMode}
+                setDrawingMode={setDrawingMode}
+                activeRoi={activeRoi}
+                onRoiCreated={(geojson) => setActiveRoi(geojson)}
               />
 
               {/* Google Earth 3D Compass & Navigation Controls */}

@@ -67,6 +67,49 @@ function calculateEyeAlt(zoom) {
   return `${meters} m`;
 }
 
+// Metric calculation for any geodesic polygon ring
+export function calculatePolygonMetrics(coordinates) {
+  if (!coordinates || coordinates.length < 3) return { areaM2: 0, areaHa: 0, perimeterM: 0 };
+  const ring = [...coordinates];
+  if (ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]) {
+    ring.pop();
+  }
+  if (ring.length < 3) return { areaM2: 0, areaHa: 0, perimeterM: 0 };
+
+  const R = 6378137;
+  let meanLat = 0;
+  for (const pt of ring) {
+    meanLat += pt[1];
+  }
+  meanLat = (meanLat / ring.length) * (Math.PI / 180);
+  const cosLat = Math.cos(meanLat);
+
+  const refLng = ring[0][0];
+  const refLat = ring[0][1];
+  const pts = ring.map(pt => [
+    (pt[0] - refLng) * (Math.PI / 180) * R * cosLat,
+    (pt[1] - refLat) * (Math.PI / 180) * R
+  ]);
+
+  let areaSum = 0;
+  let perimeterSum = 0;
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const next = (i + 1) % n;
+    areaSum += pts[i][0] * pts[next][1] - pts[next][0] * pts[i][1];
+    const dx = pts[next][0] - pts[i][0];
+    const dy = pts[next][1] - pts[i][1];
+    perimeterSum += Math.sqrt(dx * dx + dy * dy);
+  }
+  const areaM2 = Math.abs(areaSum) / 2;
+  const areaHa = areaM2 / 10000;
+  return {
+    areaM2: Math.round(areaM2),
+    areaHa: Number(areaHa.toFixed(2)),
+    perimeterM: Math.round(perimeterSum)
+  };
+}
+
 const MapViewer = forwardRef(function MapViewer({
   activeImage,
   activeBasemap = 'googleHybrid',
@@ -74,7 +117,11 @@ const MapViewer = forwardRef(function MapViewer({
   is3DMode = false,
   vectorOverlay = null,
   onTelemetryUpdate,
-  apiBaseUrl = 'http://localhost:8000'
+  apiBaseUrl = 'http://localhost:8000',
+  drawingMode = null,
+  setDrawingMode,
+  activeRoi = null,
+  onRoiCreated
 }, ref) {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -83,6 +130,13 @@ const MapViewer = forwardRef(function MapViewer({
   const geojsonLayerRef = useRef(null);
   const vectorOverlayLayerRef = useRef(null);
   const searchMarkerRef = useRef(null);
+  const roiLayerRef = useRef(null);
+  const drawingLayerGroupRef = useRef(null);
+  const isDrawingBoxRef = useRef(false);
+  const boxStartPointRef = useRef(null);
+  const tempBoxRef = useRef(null);
+  const polygonPointsRef = useRef([]);
+  const tempPolylineRef = useRef(null);
 
   // Expose imperative flyTo and camera methods via ref
   useImperativeHandle(ref, () => ({
@@ -438,6 +492,239 @@ const MapViewer = forwardRef(function MapViewer({
     vectorOverlayLayerRef.current = layer;
     layer.bringToFront();
   }, [vectorOverlay]);
+
+  // Handle Interactive ROI Drawing Mode (Box & Polygon)
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    const container = map.getContainer();
+
+    if (!drawingMode) {
+      container.style.cursor = '';
+      if (tempBoxRef.current) {
+        try { map.removeLayer(tempBoxRef.current); } catch (e) {}
+        tempBoxRef.current = null;
+      }
+      if (tempPolylineRef.current) {
+        try { map.removeLayer(tempPolylineRef.current); } catch (e) {}
+        tempPolylineRef.current = null;
+      }
+      if (drawingLayerGroupRef.current) {
+        try { map.removeLayer(drawingLayerGroupRef.current); } catch (e) {}
+        drawingLayerGroupRef.current = null;
+      }
+      isDrawingBoxRef.current = false;
+      boxStartPointRef.current = null;
+      polygonPointsRef.current = [];
+      map.dragging.enable();
+      return;
+    }
+
+    container.style.cursor = 'crosshair';
+
+    if (drawingMode === 'box') {
+      map.dragging.disable();
+
+      const handleMouseDown = (e) => {
+        isDrawingBoxRef.current = true;
+        boxStartPointRef.current = e.latlng;
+        if (tempBoxRef.current) {
+          try { map.removeLayer(tempBoxRef.current); } catch (err) {}
+        }
+        tempBoxRef.current = L.rectangle([e.latlng, e.latlng], {
+          color: '#00f0ff',
+          weight: 2,
+          dashArray: '4, 4',
+          fillColor: '#00f0ff',
+          fillOpacity: 0.18
+        }).addTo(map);
+      };
+
+      const handleMouseMove = (e) => {
+        if (!isDrawingBoxRef.current || !tempBoxRef.current || !boxStartPointRef.current) return;
+        tempBoxRef.current.setBounds(L.latLngBounds(boxStartPointRef.current, e.latlng));
+      };
+
+      const handleMouseUp = () => {
+        if (!isDrawingBoxRef.current || !tempBoxRef.current) return;
+        isDrawingBoxRef.current = false;
+        map.dragging.enable();
+
+        const bounds = tempBoxRef.current.getBounds();
+        const sw = bounds.getSouthWest();
+        const ne = bounds.getNorthEast();
+
+        try { map.removeLayer(tempBoxRef.current); } catch (err) {}
+        tempBoxRef.current = null;
+
+        if (Math.abs(sw.lat - ne.lat) > 0.0001 && Math.abs(sw.lng - ne.lng) > 0.0001) {
+          const minLat = Math.min(sw.lat, ne.lat);
+          const maxLat = Math.max(sw.lat, ne.lat);
+          const minLng = Math.min(sw.lng, ne.lng);
+          const maxLng = Math.max(sw.lng, ne.lng);
+          const geojson = {
+            type: 'Feature',
+            geometry: {
+              type: 'Polygon',
+              coordinates: [[
+                [minLng, minLat],
+                [maxLng, minLat],
+                [maxLng, maxLat],
+                [minLng, maxLat],
+                [minLng, minLat]
+              ]]
+            },
+            properties: {
+              type: 'ROI',
+              shape: 'box'
+            }
+          };
+          onRoiCreated?.(geojson);
+          setDrawingMode?.(null);
+        }
+      };
+
+      map.on('mousedown', handleMouseDown);
+      map.on('mousemove', handleMouseMove);
+      map.on('mouseup', handleMouseUp);
+
+      return () => {
+        map.off('mousedown', handleMouseDown);
+        map.off('mousemove', handleMouseMove);
+        map.off('mouseup', handleMouseUp);
+        map.dragging.enable();
+        if (tempBoxRef.current) {
+          try { map.removeLayer(tempBoxRef.current); } catch (err) {}
+          tempBoxRef.current = null;
+        }
+      };
+    }
+
+    if (drawingMode === 'polygon') {
+      polygonPointsRef.current = [];
+      const markersGroup = L.layerGroup().addTo(map);
+      drawingLayerGroupRef.current = markersGroup;
+
+      const polyline = L.polyline([], {
+        color: '#00f0ff',
+        weight: 2,
+        dashArray: '4, 4'
+      }).addTo(map);
+      tempPolylineRef.current = polyline;
+
+      const handleClick = (e) => {
+        polygonPointsRef.current.push(e.latlng);
+        L.circleMarker(e.latlng, {
+          radius: 5,
+          color: '#00f0ff',
+          fillColor: '#ffffff',
+          fillOpacity: 0.9,
+          weight: 2
+        }).addTo(markersGroup);
+        polyline.setLatLngs(polygonPointsRef.current);
+      };
+
+      const handleMouseMove = (e) => {
+        if (polygonPointsRef.current.length > 0) {
+          polyline.setLatLngs([...polygonPointsRef.current, e.latlng]);
+        }
+      };
+
+      const handleDblClick = (e) => {
+        L.DomEvent.stopPropagation(e);
+        const pts = polygonPointsRef.current;
+        if (pts.length >= 3) {
+          const coords = pts.map(p => [p.lng, p.lat]);
+          coords.push([pts[0].lng, pts[0].lat]);
+          const geojson = {
+            type: 'Feature',
+            geometry: {
+              type: 'Polygon',
+              coordinates: [coords]
+            },
+            properties: {
+              type: 'ROI',
+              shape: 'polygon'
+            }
+          };
+          onRoiCreated?.(geojson);
+          setDrawingMode?.(null);
+        }
+        try { map.removeLayer(polyline); } catch (err) {}
+        try { map.removeLayer(markersGroup); } catch (err) {}
+        tempPolylineRef.current = null;
+        drawingLayerGroupRef.current = null;
+        polygonPointsRef.current = [];
+      };
+
+      map.on('click', handleClick);
+      map.on('mousemove', handleMouseMove);
+      map.on('dblclick', handleDblClick);
+
+      return () => {
+        map.off('click', handleClick);
+        map.off('mousemove', handleMouseMove);
+        map.off('dblclick', handleDblClick);
+        if (tempPolylineRef.current) {
+          try { map.removeLayer(tempPolylineRef.current); } catch (err) {}
+          tempPolylineRef.current = null;
+        }
+        if (drawingLayerGroupRef.current) {
+          try { map.removeLayer(drawingLayerGroupRef.current); } catch (err) {}
+          drawingLayerGroupRef.current = null;
+        }
+        polygonPointsRef.current = [];
+      };
+    }
+  }, [drawingMode, onRoiCreated, setDrawingMode]);
+
+  // Render Active ROI Layer
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    if (roiLayerRef.current) {
+      try { map.removeLayer(roiLayerRef.current); } catch (e) {}
+      roiLayerRef.current = null;
+    }
+
+    if (!activeRoi) return;
+
+    const ring = activeRoi.geometry?.coordinates?.[0];
+    const metrics = calculatePolygonMetrics(ring);
+
+    const layer = L.geoJSON(activeRoi, {
+      style: {
+        color: '#00f0ff',
+        weight: 2.5,
+        fillColor: '#00f0ff',
+        fillOpacity: 0.2,
+        dashArray: '6, 6'
+      }
+    }).addTo(map);
+
+    layer.bindTooltip(
+      `<div style="font-family: 'Outfit', -apple-system, sans-serif; min-width: 140px; padding: 2px;">
+        <div style="display: flex; align-items: center; gap: 4px; margin-bottom: 3px;">
+          <span style="color: #00f0ff; font-weight: 800; font-size: 11px; letter-spacing: 0.04em;">📍 ACTIVE REGION (ROI)</span>
+        </div>
+        <div style="font-size: 11px; color: #f8fafc; font-weight: 600;">
+          Area: <strong style="color: #38bdf8;">${metrics.areaHa} ha</strong> (${metrics.areaM2.toLocaleString()} m²)
+        </div>
+        <div style="font-size: 10px; color: #94a3b8; margin-top: 1px;">
+          Perimeter: ${metrics.perimeterM.toLocaleString()} m
+        </div>
+        <div style="font-size: 9px; color: #38bdf8; margin-top: 3px; font-weight: 600;">
+          AI Queries & Detections Bounded to this ROI
+        </div>
+      </div>`,
+      { permanent: false, direction: 'top', className: 'hud-tooltip' }
+    );
+
+    roiLayerRef.current = layer;
+    layer.bringToFront();
+  }, [activeRoi]);
 
   return (
     <div className={`earth-viewport-container ${is3DMode ? 'earth-3d-active' : ''}`}>

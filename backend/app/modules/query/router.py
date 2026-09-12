@@ -30,6 +30,7 @@ class QueryExecuteRequest(BaseModel):
     query: Optional[str] = Field(None, description="Alias for query text")
     image_id: Optional[str] = Field(None, description="Target primary GeoTIFF image ID")
     image_id_2: Optional[str] = Field(None, description="Comparison GeoTIFF image ID for change detection")
+    roi_geojson: Optional[Dict[str, Any]] = Field(None, description="Optional user-drawn Region of Interest (ROI) polygon GeoJSON")
 
     def get_text(self) -> str:
         return (self.text or self.query or "").strip()
@@ -77,7 +78,8 @@ async def execute_query(req: QueryExecuteRequest, db: Session = Depends(get_db))
         parse_result=parse_result,
         db=db,
         image_id=req.image_id,
-        image_id_2=req.image_id_2
+        image_id_2=req.image_id_2,
+        roi_geojson=req.roi_geojson
     )
     return exec_result
 

@@ -32,7 +32,8 @@ class TaskDispatcher:
         parse_result: Dict[str, Any],
         db: Session,
         image_id: Optional[str] = None,
-        image_id_2: Optional[str] = None
+        image_id_2: Optional[str] = None,
+        roi_geojson: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """
         Executes the parsed query plan against real satellite image(s).
@@ -84,36 +85,82 @@ class TaskDispatcher:
             )
 
             detected_count = result.get("total_detections", 0)
+            detections = result.get("detections", [])
+
+            # Filter detections by user-drawn ROI if provided
+            if roi_geojson and detected_count > 0:
+                try:
+                    from shapely.geometry import shape, Point
+                    if roi_geojson.get("type") == "FeatureCollection":
+                        roi_geom = shape(roi_geojson["features"][0]["geometry"])
+                    elif roi_geojson.get("type") == "Feature":
+                        roi_geom = shape(roi_geojson["geometry"])
+                    else:
+                        roi_geom = shape(roi_geojson)
+
+                    filtered_dets = []
+                    filtered_class_sum = {}
+                    for det in detections:
+                        det_geom = None
+                        if "wgs84_geojson" in det:
+                            det_geom = shape(det["wgs84_geojson"])
+                        elif "center_wgs84" in det:
+                            det_geom = Point(det["center_wgs84"][0], det["center_wgs84"][1])
+                        elif "bbox" in det and img_a.bounds:
+                            b = img_a.bounds
+                            px_w = img_a.width or 256
+                            px_h = img_a.height or 256
+                            center_x_px = det["bbox"][0]
+                            center_y_px = det["bbox"][1]
+                            lon = b[0] + (center_x_px / px_w) * (b[2] - b[0])
+                            lat = b[3] - (center_y_px / px_h) * (b[3] - b[1])
+                            det_geom = Point(lon, lat)
+
+                        if det_geom and roi_geom.intersects(det_geom):
+                            filtered_dets.append(det)
+                            cls = det.get("class_name", "target")
+                            filtered_class_sum[cls] = filtered_class_sum.get(cls, 0) + 1
+
+                    result["detections"] = filtered_dets
+                    result["total_detections"] = len(filtered_dets)
+                    result["class_summary"] = filtered_class_sum
+                    detected_count = len(filtered_dets)
+                    result["roi_filtered"] = True
+                except Exception as roie:
+                    logger.warning(f"Error filtering detections by ROI: {roie}")
+
             class_sum = result.get("class_summary", {})
             suppressed = result.get("suppressed_summary", {})
             suppressed_count = sum(suppressed.values())
             overlay_available = detected_count > 0
 
+            roi_prefix = "inside drawn ROI " if roi_geojson else ""
             if detected_count > 0:
                 breakdown = ", ".join([f"{k}: {v}" for k, v in class_sum.items()])
-                answer = f"Detected {detected_count} oriented aerial objects ({breakdown}) in '{img_a.filename}'."
-                key_findings = [f"Total Detections: {detected_count}", f"Targets: {breakdown}"]
+                answer = f"Detected {detected_count} oriented aerial objects ({breakdown}) {roi_prefix}in '{img_a.filename}'."
+                key_findings = [f"Total Detections {roi_prefix}: {detected_count}", f"Targets: {breakdown}"]
                 if suppressed_count > 0:
                     key_findings.append(f"{suppressed_count} impossible shapes suppressed by physical guard")
             elif suppressed_count > 0:
                 sup_breakdown = ", ".join([f"{k}: {v}" for k, v in suppressed.items()])
                 answer = (
-                    f"Found 0 valid objects meeting physical scale constraints in '{img_a.filename}'. "
+                    f"Found 0 valid objects meeting physical scale constraints {roi_prefix}in '{img_a.filename}'. "
                     f"Suppressed {suppressed_count} false positives ({sup_breakdown}) due to GSD resolution / land barrier checks."
                 )
                 key_findings = [
-                    "0 valid targets detected",
+                    f"0 valid targets detected {roi_prefix}",
                     f"{suppressed_count} false positives eliminated by Physical Guard"
                 ]
             else:
-                answer = f"No aerial targets detected above the {int(conf*100)}% confidence threshold in '{img_a.filename}'."
-                key_findings = ["0 detections found", f"Confidence threshold: {int(conf*100)}%"]
+                answer = f"No aerial targets detected above the {int(conf*100)}% confidence threshold {roi_prefix}in '{img_a.filename}'."
+                key_findings = [f"0 detections found {roi_prefix}", f"Confidence threshold: {int(conf*100)}%"]
 
             execution_result = {
                 "task": "detect",
                 "image_id": target_img_id,
+                "roi_active": bool(roi_geojson),
                 "data": result,
-                "summary": f"Detected {detected_count} oriented objects in {img_a.filename}."
+                "summary": f"Detected {detected_count} oriented objects {roi_prefix}in {img_a.filename}."
             }
 
         # 2. Scene Classification (EuroSAT)
@@ -434,104 +481,173 @@ class TaskDispatcher:
         # 6. Deterministic Geospatial Measurement (GIS Measurement)
         # 6. Deterministic Geospatial Measurement (GIS Measurement)
         elif intent == "gis_measure":
-            telemetry_data = None
-            if img_a.file_path and os.path.exists(img_a.file_path):
+            # If user supplied a custom drawn ROI, measure the drawn polygon directly
+            if roi_geojson:
                 try:
-                    telemetry_data = calculate_raster_telemetry(img_a.file_path)
-                except Exception as e:
-                    logger.warning(f"Engine raster telemetry fallback: {e}")
+                    from app.modules.gis.engine import calculate_area_and_perimeter
+                    roi_metrics = calculate_area_and_perimeter(roi_geojson)
+                    area_ha = roi_metrics["area_hectares"]
+                    area_sq_km = roi_metrics["area_sq_km"]
+                    area_sq_m = roi_metrics["area_sq_meters"]
+                    width_m = roi_metrics["dimensions_meters"]["width_m"]
+                    height_m = roi_metrics["dimensions_meters"]["height_m"]
+                    diag_km = math.hypot(width_m, height_m) / 1000.0
+                    gsd_avg_m = 10.0
+                    from shapely.geometry import shape
+                    utm_crs = roi_metrics["utm_crs"]
+                    roi_g = shape(roi_geojson.get("geometry", roi_geojson) if "geometry" in roi_geojson else roi_geojson)
+                    bounds = [float(b) for b in roi_g.bounds]
 
-            if telemetry_data:
-                area_ha = telemetry_data["area_metrics"]["hectares"]
-                area_sq_km = telemetry_data["area_metrics"]["square_km"]
-                area_sq_m = telemetry_data["area_metrics"]["square_meters"]
-                width_m = telemetry_data["dimensions_meters"]["width_m"]
-                height_m = telemetry_data["dimensions_meters"]["height_m"]
-                diag_km = telemetry_data["diagonal_km"]
-                gsd_avg_m = telemetry_data["gsd_meters_per_pixel"]["average"]
-                utm_crs = telemetry_data["utm_crs"]
-                bounds = telemetry_data["bounds_wgs84"]
-            else:
-                bounds = img_a.bounds or [0, 0, 1, 1]
-                width_px = img_a.width or 256
-                height_px = img_a.height or 256
-                res_x = img_a.resolution_x or (abs(bounds[2] - bounds[0]) / max(1, width_px))
-                res_y = img_a.resolution_y or (abs(bounds[3] - bounds[1]) / max(1, height_px))
+                    answer = (
+                        f"Deterministic Geospatial Measurement ({utm_crs}) for User-Drawn ROI: "
+                        f"Surface area is {area_ha:,.2f} hectares ({area_sq_km:.3f} km² / {area_sq_m:,.0f} m²). "
+                        f"Ground dimensions measure {width_m/1000:.2f} km (width) × {height_m/1000:.2f} km (height), "
+                        f"with perimeter {roi_metrics['perimeter_km']:.2f} km ({roi_metrics['perimeter_meters']:,.0f} m)."
+                    )
+                    key_findings = [
+                        f"Target: User-Drawn Region of Interest (ROI)",
+                        f"Area: {area_ha:,.2f} hectares ({area_sq_km:.3f} km²)",
+                        f"Perimeter: {roi_metrics['perimeter_km']:.2f} km",
+                        f"Ground Dimensions: {width_m/1000:.2f} × {height_m/1000:.2f} km",
+                        f"Optimal Projection: {utm_crs}"
+                    ]
 
-                center_lat = (bounds[1] + bounds[3]) / 2.0
-                center_lon = (bounds[0] + bounds[2]) / 2.0
-                m_per_deg_lat = 111320.0
-                m_per_deg_lon = 111320.0 * max(0.01, math.cos(math.radians(center_lat)))
-
-                gsd_x_m = res_x * m_per_deg_lon
-                gsd_y_m = res_y * m_per_deg_lat
-                gsd_avg_m = (gsd_x_m + gsd_y_m) / 2.0
-
-                width_m = width_px * gsd_x_m
-                height_m = height_px * gsd_y_m
-                area_sq_m = width_m * height_m
-                area_ha = area_sq_m / 10000.0
-                area_sq_km = area_sq_m / 1e6
-                diag_km = math.hypot(width_m, height_m) / 1000.0
-                utm_crs = "Local UTM Equal-Area"
-
-            answer = (
-                f"Deterministic Geospatial Measurement ({utm_crs}) for '{img_a.filename}': "
-                f"Surface area is {area_ha:,.1f} hectares ({area_sq_km:.2f} km² / {area_sq_m:,.0f} m²). "
-                f"Ground dimensions measure {width_m/1000:.2f} km (width) × {height_m/1000:.2f} km (height), "
-                f"with diagonal span {diag_km:.2f} km and ground sample distance {gsd_avg_m:.2f}m/pixel."
-            )
-            key_findings = [
-                f"Area: {area_ha:,.1f} hectares",
-                f"Area (km²): {area_sq_km:.2f} km²",
-                f"Dimensions: {width_m/1000:.2f} × {height_m/1000:.2f} km",
-                f"Ground Resolution: {gsd_avg_m:.2f}m/px",
-                f"Projection: {utm_crs}"
-            ]
-
-            measure_geojson = {
-                "type": "FeatureCollection",
-                "features": [{
-                    "type": "Feature",
-                    "geometry": {
-                        "type": "Polygon",
-                        "coordinates": [[
-                            [bounds[0], bounds[1]],
-                            [bounds[2], bounds[1]],
-                            [bounds[2], bounds[3]],
-                            [bounds[0], bounds[3]],
-                            [bounds[0], bounds[1]]
-                        ]]
-                    },
-                    "properties": {
-                        "area_ha": round(area_ha, 2),
-                        "area_sq_km": round(area_sq_km, 3),
-                        "width_km": round(width_m / 1000, 2),
-                        "height_km": round(height_m / 1000, 2),
-                        "gsd_m": round(gsd_avg_m, 2),
-                        "type": "Geodesic Extent"
+                    if roi_geojson.get("type") == "FeatureCollection":
+                        measure_geojson = roi_geojson
+                    elif roi_geojson.get("type") == "Feature":
+                        measure_geojson = {"type": "FeatureCollection", "features": [roi_geojson]}
+                    else:
+                        measure_geojson = {
+                            "type": "FeatureCollection",
+                            "features": [{
+                                "type": "Feature",
+                                "geometry": roi_geojson,
+                                "properties": {"type": "Drawn ROI", "area_ha": round(area_ha, 2)}
+                            }]
+                        }
+                    overlay_available = True
+                    execution_result = {
+                        "task": "gis_measure",
+                        "image_id": target_img_id,
+                        "roi_active": True,
+                        "data": {
+                            "area_hectares": round(area_ha, 2),
+                            "area_sq_km": round(area_sq_km, 3),
+                            "area_sq_m": round(area_sq_m, 1),
+                            "perimeter_km": round(roi_metrics["perimeter_km"], 2),
+                            "perimeter_m": round(roi_metrics["perimeter_meters"], 1),
+                            "dimensions_km": [round(width_m / 1000, 2), round(height_m / 1000, 2)],
+                            "diagonal_km": round(diag_km, 2),
+                            "gsd_m": round(gsd_avg_m, 2),
+                            "bounds": bounds,
+                            "utm_crs": utm_crs,
+                            "geojson": measure_geojson
+                        },
+                        "summary": f"User ROI Area: {area_ha:,.2f} ha ({area_sq_km:.3f} km²)."
                     }
-                }]
-            }
-            overlay_available = True
+                except Exception as roie:
+                    logger.warning(f"Error calculating ROI area in dispatcher: {roie}")
+                    roi_geojson = None
 
-            execution_result = {
-                "task": "gis_measure",
-                "image_id": target_img_id,
-                "data": {
-                    "area_hectares": round(area_ha, 2),
-                    "area_sq_km": round(area_sq_km, 3),
-                    "area_sq_m": round(area_sq_m, 1),
-                    "dimensions_km": [round(width_m / 1000, 2), round(height_m / 1000, 2)],
-                    "diagonal_km": round(diag_km, 2),
-                    "gsd_m": round(gsd_avg_m, 2),
-                    "bounds": bounds,
-                    "crs": img_a.crs,
-                    "utm_crs": utm_crs,
-                    "geojson": measure_geojson
-                },
-                "summary": f"Calculated area: {area_ha:,.1f} ha ({area_sq_km:.2f} km²)."
-            }
+            if not roi_geojson:
+                telemetry_data = None
+                if img_a.file_path and os.path.exists(img_a.file_path):
+                    try:
+                        telemetry_data = calculate_raster_telemetry(img_a.file_path)
+                    except Exception as e:
+                        logger.warning(f"Engine raster telemetry fallback: {e}")
+
+                if telemetry_data:
+                    area_ha = telemetry_data["area_metrics"]["hectares"]
+                    area_sq_km = telemetry_data["area_metrics"]["square_km"]
+                    area_sq_m = telemetry_data["area_metrics"]["square_meters"]
+                    width_m = telemetry_data["dimensions_meters"]["width_m"]
+                    height_m = telemetry_data["dimensions_meters"]["height_m"]
+                    diag_km = telemetry_data["diagonal_km"]
+                    gsd_avg_m = telemetry_data["gsd_meters_per_pixel"]["average"]
+                    utm_crs = telemetry_data["utm_crs"]
+                    bounds = telemetry_data["bounds_wgs84"]
+                else:
+                    bounds = img_a.bounds or [0, 0, 1, 1]
+                    width_px = img_a.width or 256
+                    height_px = img_a.height or 256
+                    res_x = img_a.resolution_x or (abs(bounds[2] - bounds[0]) / max(1, width_px))
+                    res_y = img_a.resolution_y or (abs(bounds[3] - bounds[1]) / max(1, height_px))
+
+                    center_lat = (bounds[1] + bounds[3]) / 2.0
+                    center_lon = (bounds[0] + bounds[2]) / 2.0
+                    m_per_deg_lat = 111320.0
+                    m_per_deg_lon = 111320.0 * max(0.01, math.cos(math.radians(center_lat)))
+
+                    gsd_x_m = res_x * m_per_deg_lon
+                    gsd_y_m = res_y * m_per_deg_lat
+                    gsd_avg_m = (gsd_x_m + gsd_y_m) / 2.0
+
+                    width_m = width_px * gsd_x_m
+                    height_m = height_px * gsd_y_m
+                    area_sq_m = width_m * height_m
+                    area_ha = area_sq_m / 10000.0
+                    area_sq_km = area_sq_m / 1e6
+                    diag_km = math.hypot(width_m, height_m) / 1000.0
+                    utm_crs = "Local UTM Equal-Area"
+
+                answer = (
+                    f"Deterministic Geospatial Measurement ({utm_crs}) for '{img_a.filename}': "
+                    f"Surface area is {area_ha:,.1f} hectares ({area_sq_km:.2f} km² / {area_sq_m:,.0f} m²). "
+                    f"Ground dimensions measure {width_m/1000:.2f} km (width) × {height_m/1000:.2f} km (height), "
+                    f"with diagonal span {diag_km:.2f} km and ground sample distance {gsd_avg_m:.2f}m/pixel."
+                )
+                key_findings = [
+                    f"Area: {area_ha:,.1f} hectares",
+                    f"Area (km²): {area_sq_km:.2f} km²",
+                    f"Dimensions: {width_m/1000:.2f} × {height_m/1000:.2f} km",
+                    f"Ground Resolution: {gsd_avg_m:.2f}m/px",
+                    f"Projection: {utm_crs}"
+                ]
+
+                measure_geojson = {
+                    "type": "FeatureCollection",
+                    "features": [{
+                        "type": "Feature",
+                        "geometry": {
+                            "type": "Polygon",
+                            "coordinates": [[
+                                [bounds[0], bounds[1]],
+                                [bounds[2], bounds[1]],
+                                [bounds[2], bounds[3]],
+                                [bounds[0], bounds[3]],
+                                [bounds[0], bounds[1]]
+                            ]]
+                        },
+                        "properties": {
+                            "area_ha": round(area_ha, 2),
+                            "area_sq_km": round(area_sq_km, 3),
+                            "width_km": round(width_m / 1000, 2),
+                            "height_km": round(height_m / 1000, 2),
+                            "gsd_m": round(gsd_avg_m, 2),
+                            "type": "Geodesic Extent"
+                        }
+                    }]
+                }
+                overlay_available = True
+
+                execution_result = {
+                    "task": "gis_measure",
+                    "image_id": target_img_id,
+                    "data": {
+                        "area_hectares": round(area_ha, 2),
+                        "area_sq_km": round(area_sq_km, 3),
+                        "area_sq_m": round(area_sq_m, 1),
+                        "dimensions_km": [round(width_m / 1000, 2), round(height_m / 1000, 2)],
+                        "diagonal_km": round(diag_km, 2),
+                        "gsd_m": round(gsd_avg_m, 2),
+                        "bounds": bounds,
+                        "crs": img_a.crs,
+                        "utm_crs": utm_crs,
+                        "geojson": measure_geojson
+                    },
+                    "summary": f"Calculated area: {area_ha:,.1f} ha ({area_sq_km:.2f} km²)."
+                }
 
         # -------------------------------------------------------------
         # Phase 8: Reliability, Factuality & Hallucination Guard
@@ -614,7 +730,9 @@ class TaskDispatcher:
             "overlay_available": overlay_available,
             "execution": execution_result,
             "execution_result": execution_result,
-            "reliability": reliability_meta
+            "reliability": reliability_meta,
+            "roi_active": bool(roi_geojson),
+            "roi_geojson": roi_geojson
         }
 
 

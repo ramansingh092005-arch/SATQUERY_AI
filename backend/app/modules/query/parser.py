@@ -299,9 +299,10 @@ class QueryParser:
             scores["classify"] += 0.35
 
         # If gis_measure keywords (area, hectares, perimeter, dimensions, GSD, how big) without water/vegetation segmentation
-        if re.search(r"\b(surface\s*area|hectare|hectares|perimeter|dimension|dimensions|how\s*big|how\s*large|gsd|sq\s*km|sq\s*m|square\s*meters?)\b", query_clean):
+        is_measure_req = bool(re.search(r"\b(area|surface\s*area|hectare|hectares|perimeter|dimension|dimensions|how\s*big|how\s*large|gsd|sq\s*km|sq\s*m|square\s*meters?)\b", query_clean))
+        if is_measure_req:
             if not re.search(r"\b(ndwi|ndvi|water\s*body|vegetation|canopy|greenery)\b", query_clean):
-                scores["gis_measure"] += 0.40
+                scores["gis_measure"] += 0.65
 
         # Detect questions and summary requests
         is_question = (
@@ -314,8 +315,10 @@ class QueryParser:
         ))
 
         if is_summary_req or is_question:
-            # If specifically asking to detect/segment without question, let those handle
-            if not re.search(r"\b(run\s+change|compare\s+before|segment\s+all|detect\s+all)\b", query_clean):
+            # If specifically asking for measurement, do not let generic VQA override it
+            if is_measure_req:
+                scores["vqa_caption"] += 0.10
+            elif not re.search(r"\b(run\s+change|compare\s+before|segment\s+all|detect\s+all)\b", query_clean):
                 scores["vqa_caption"] += 0.55
             else:
                 scores["vqa_caption"] += 0.25

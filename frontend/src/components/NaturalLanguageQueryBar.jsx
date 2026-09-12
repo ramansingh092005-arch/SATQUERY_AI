@@ -19,6 +19,7 @@ import {
   Navigation
 } from 'lucide-react';
 import { searchLocations, FEATURED_LOCATIONS, parseCoordinates, formatShortCoords } from '../services/geocoding';
+import { calculatePolygonMetrics } from './MapViewer';
 
 export const isQuestionOrAiText = (text) => {
   if (!text) return false;
@@ -96,6 +97,8 @@ export default function NaturalLanguageQueryBar({
   apiBase,
   activeImage,
   changeImageId2,
+  activeRoi = null,
+  onClearRoi,
   onQueryResult,
   onNotify,
   onFlyTo
@@ -109,6 +112,10 @@ export default function NaturalLanguageQueryBar({
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [activeFilterTab, setActiveFilterTab] = useState('all'); // 'all' | 'locations' | 'ai' | 'featured'
   const dropdownRef = useRef(null);
+
+  const roiMetrics = activeRoi?.geometry?.coordinates?.[0]
+    ? calculatePolygonMetrics(activeRoi.geometry.coordinates[0])
+    : null;
 
   // Real-time worldwide geocoding search as user types
   useEffect(() => {
@@ -258,7 +265,8 @@ export default function NaturalLanguageQueryBar({
           body: JSON.stringify({
             text: trimmed,
             image_id: activeImage?.id || null,
-            image_id_2: changeImageId2 || null
+            image_id_2: changeImageId2 || null,
+            roi_geojson: activeRoi || null
           })
         });
 
@@ -404,6 +412,47 @@ export default function NaturalLanguageQueryBar({
                 >
                   <span>{parsedPlan.intent}</span>
                   <span style={{ opacity: 0.75 }}>{Math.round((parsedPlan.confidence || 0) * 100)}%</span>
+                </div>
+              )}
+
+              {/* Active Target ROI Spatial Badge */}
+              {activeRoi && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    fontSize: '10px',
+                    fontWeight: '700',
+                    padding: '2px 8px',
+                    borderRadius: '12px',
+                    background: 'rgba(0, 240, 255, 0.18)',
+                    color: 'var(--cyan-core)',
+                    border: '1px solid rgba(0, 240, 255, 0.45)',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  <Crosshair size={11} color="var(--cyan-core)" />
+                  <span>ROI: {roiMetrics?.areaHa ? `${roiMetrics.areaHa} ha` : 'Active'}</span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onClearRoi?.();
+                    }}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#f87171',
+                      cursor: 'pointer',
+                      padding: 0,
+                      display: 'flex',
+                      alignItems: 'center'
+                    }}
+                    title="Clear active ROI boundary"
+                  >
+                    <X size={11} />
+                  </button>
                 </div>
               )}
             </div>
