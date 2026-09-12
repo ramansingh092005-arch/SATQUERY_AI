@@ -19,6 +19,7 @@ import {
   CheckCircle2, 
   AlertCircle, 
   FileCode, 
+  FileText,
   Compass, 
   Cpu, 
   ChevronRight,
@@ -54,6 +55,7 @@ export default function App() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(null);
   const [copyStatus, setCopyStatus] = useState('');
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
   // Global Multi-City & Modality Filters
   const [selectedCity, setSelectedCity] = useState('All');
@@ -267,6 +269,32 @@ export default function App() {
     navigator.clipboard.writeText(JSON.stringify(geojson, null, 2));
     setCopyStatus('Copied!');
     setTimeout(() => setCopyStatus(''), 2000);
+  };
+
+  // 1-Click Mission Intelligence Dossier PDF Download
+  const handleDownloadImagePdf = async (image) => {
+    const targetImg = image || activeImage;
+    if (!targetImg) return;
+    setIsDownloadingPdf(true);
+    try {
+      const res = await fetch(`${API_BASE}/images/${targetImg.id}/pdf`);
+      if (!res.ok) throw new Error('Failed to generate PDF dossier');
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const cleanName = (targetImg.filename || targetImg.id || 'mission').replace(/[^a-zA-Z0-9_\-]/g, '_');
+      a.download = `SatQuery_Intelligence_Dossier_${cleanName}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('PDF export failed:', err);
+      alert('Failed to download PDF dossier: ' + err.message);
+    } finally {
+      setIsDownloadingPdf(false);
+    }
   };
 
   // Phase 2 Vision Handlers
@@ -722,6 +750,35 @@ export default function App() {
             Live Satellite (STAC)
           </button>
 
+          {/* 1-Click PDF Intelligence Dossier Export Button */}
+          {activeImage && (
+            <button
+              id="header-dossier-pdf-btn"
+              onClick={() => handleDownloadImagePdf(activeImage)}
+              disabled={isDownloadingPdf}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 14px',
+                borderRadius: '8px',
+                border: '1px solid rgba(239, 68, 68, 0.45)',
+                background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.25) 0%, rgba(185, 28, 28, 0.25) 100%)',
+                color: '#fecaca',
+                fontWeight: '600',
+                fontSize: '13px',
+                cursor: isDownloadingPdf ? 'not-allowed' : 'pointer',
+                boxShadow: '0 0 14px rgba(239, 68, 68, 0.2)',
+                transition: 'all 0.2s',
+                backdropFilter: 'blur(8px)'
+              }}
+              title={`Download full PDF mission intelligence dossier for ${activeImage.filename}`}
+            >
+              {isDownloadingPdf ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} color="#fca5a5" />}
+              {isDownloadingPdf ? 'Exporting PDF...' : 'Dossier (PDF)'}
+            </button>
+          )}
+
           {/* Upload Button */}
           <button
             onClick={() => fileInputRef.current?.click()}
@@ -1145,21 +1202,49 @@ export default function App() {
                               </div>
                             </div>
 
-                            {/* Delete Icon */}
-                            <button
-                              onClick={(e) => handleDelete(img.id, e)}
-                              style={{
-                                background: 'none',
-                                border: 'none',
-                                color: 'var(--text-muted)',
-                                cursor: 'pointer',
-                                padding: '6px',
-                                borderRadius: '4px'
-                              }}
-                              title="Delete raster"
-                            >
-                              <Trash2 size={14} />
-                            </button>
+                            {/* Action Buttons: PDF Dossier & Delete */}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDownloadImagePdf(img);
+                                }}
+                                title="Download PDF Intelligence Dossier"
+                                style={{
+                                  background: 'rgba(239, 68, 68, 0.12)',
+                                  border: '1px solid rgba(239, 68, 68, 0.35)',
+                                  color: '#f87171',
+                                  cursor: 'pointer',
+                                  padding: '5px',
+                                  borderRadius: '6px',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  transition: 'all 0.15s'
+                                }}
+                              >
+                                <FileText size={13} />
+                              </button>
+
+                              <button
+                                onClick={(e) => handleDelete(img.id, e)}
+                                style={{
+                                  background: 'none',
+                                  border: 'none',
+                                  color: 'var(--text-muted)',
+                                  cursor: 'pointer',
+                                  padding: '4px',
+                                  borderRadius: '4px',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  transition: 'color 0.15s'
+                                }}
+                                title="Remove raster"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
                           </div>
                         );
                       });
@@ -2023,24 +2108,49 @@ export default function App() {
                       <h3 style={{ fontSize: '14px', fontWeight: '600', color: '#fff' }}>
                         Raster Properties
                       </h3>
-                      <button
-                        onClick={copyGeoJSON}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          background: 'rgba(255, 255, 255, 0.08)',
-                          border: '1px solid var(--border-subtle)',
-                          borderRadius: '6px',
-                          padding: '4px 8px',
-                          color: 'var(--cyan-core)',
-                          fontSize: '11px',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        <FileCode size={12} />
-                        {copyStatus || 'Copy GeoJSON'}
-                      </button>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <button
+                          id="download-dossier-pdf-btn"
+                          onClick={() => handleDownloadImagePdf(activeImage)}
+                          disabled={isDownloadingPdf}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(220, 38, 38, 0.25) 100%)',
+                            border: '1px solid rgba(239, 68, 68, 0.45)',
+                            borderRadius: '6px',
+                            padding: '4px 10px',
+                            color: '#fca5a5',
+                            fontSize: '11px',
+                            fontWeight: '600',
+                            cursor: isDownloadingPdf ? 'not-allowed' : 'pointer',
+                            boxShadow: '0 0 10px rgba(239, 68, 68, 0.2)'
+                          }}
+                          title="Download publication-grade ISRO SIH26167 intelligence dossier PDF"
+                        >
+                          {isDownloadingPdf ? <Loader2 size={12} className="animate-spin" /> : <FileText size={12} color="#fca5a5" />}
+                          {isDownloadingPdf ? 'Exporting...' : 'Dossier (PDF)'}
+                        </button>
+                        <button
+                          onClick={copyGeoJSON}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            background: 'rgba(255, 255, 255, 0.08)',
+                            border: '1px solid var(--border-subtle)',
+                            borderRadius: '6px',
+                            padding: '4px 8px',
+                            color: 'var(--cyan-core)',
+                            fontSize: '11px',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          <FileCode size={12} />
+                          {copyStatus || 'Copy GeoJSON'}
+                        </button>
+                      </div>
                     </div>
 
                     {/* Visual Satellite Preview Card */}

@@ -163,34 +163,53 @@ export default function MapRoiToolbar({
         <div
           className="slide-down-in"
           style={{
-            background: 'rgba(11, 18, 32, 0.92)',
+            background: 'rgba(11, 18, 32, 0.95)',
             border: '1px solid rgba(0, 240, 255, 0.4)',
             borderRadius: '8px',
-            padding: '6px 10px',
+            padding: '6px 12px',
             fontSize: '11px',
             color: '#e2e8f0',
             display: 'flex',
             alignItems: 'center',
-            gap: '6px',
-            boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
-            maxWidth: '340px'
+            justifyContent: 'space-between',
+            gap: '8px',
+            boxShadow: '0 6px 20px rgba(0,0,0,0.6)',
+            maxWidth: '420px'
           }}
         >
-          <div
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div
+              style={{
+                width: '8px',
+                height: '8px',
+                borderRadius: '50%',
+                background: 'var(--cyan-core)',
+                boxShadow: '0 0 8px var(--cyan-core)',
+                animation: 'pulse 1.5s infinite',
+                flexShrink: 0
+              }}
+            />
+            <span>
+              {drawingMode === 'box'
+                ? 'Click & drag on the map to define a bounding box (Esc to cancel).'
+                : 'Click map to place vertices. Click start point, double-click, or press Enter to close.'}
+            </span>
+          </div>
+          <button
+            onClick={() => setDrawingMode(null)}
             style={{
-              width: '8px',
-              height: '8px',
-              borderRadius: '50%',
-              background: 'var(--cyan-core)',
-              boxShadow: '0 0 8px var(--cyan-core)',
-              animation: 'pulse 1.5s infinite'
+              background: 'rgba(255, 255, 255, 0.08)',
+              border: '1px solid rgba(255, 255, 255, 0.15)',
+              borderRadius: '4px',
+              color: '#cbd5e1',
+              cursor: 'pointer',
+              padding: '2px 6px',
+              fontSize: '10px',
+              fontWeight: '600'
             }}
-          />
-          <span>
-            {drawingMode === 'box'
-              ? 'Click & drag on the satellite map to define a bounding box.'
-              : 'Click to place vertices. Double-click to finish & close polygon.'}
-          </span>
+          >
+            Cancel
+          </button>
         </div>
       )}
     </div>

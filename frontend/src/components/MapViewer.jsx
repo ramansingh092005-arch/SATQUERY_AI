@@ -518,51 +518,29 @@ const MapViewer = forwardRef(function MapViewer({
       boxStartPointRef.current = null;
       polygonPointsRef.current = [];
       map.dragging.enable();
+      map.doubleClickZoom.enable();
       return;
     }
 
     container.style.cursor = 'crosshair';
+    map.doubleClickZoom.disable();
 
+    // -------------------------------------------------------------
+    // BOX ROI: Click-and-drag OR click-to-corner bounding box
+    // -------------------------------------------------------------
     if (drawingMode === 'box') {
       map.dragging.disable();
+      let isMouseDown = false;
+      let startPoint = null;
 
-      const handleMouseDown = (e) => {
-        isDrawingBoxRef.current = true;
-        boxStartPointRef.current = e.latlng;
-        if (tempBoxRef.current) {
-          try { map.removeLayer(tempBoxRef.current); } catch (err) {}
-        }
-        tempBoxRef.current = L.rectangle([e.latlng, e.latlng], {
-          color: '#00f0ff',
-          weight: 2,
-          dashArray: '4, 4',
-          fillColor: '#00f0ff',
-          fillOpacity: 0.18
-        }).addTo(map);
-      };
+      const finishBox = (p1, p2) => {
+        if (!p1 || !p2) return;
+        const minLat = Math.min(p1.lat, p2.lat);
+        const maxLat = Math.max(p1.lat, p2.lat);
+        const minLng = Math.min(p1.lng, p2.lng);
+        const maxLng = Math.max(p1.lng, p2.lng);
 
-      const handleMouseMove = (e) => {
-        if (!isDrawingBoxRef.current || !tempBoxRef.current || !boxStartPointRef.current) return;
-        tempBoxRef.current.setBounds(L.latLngBounds(boxStartPointRef.current, e.latlng));
-      };
-
-      const handleMouseUp = () => {
-        if (!isDrawingBoxRef.current || !tempBoxRef.current) return;
-        isDrawingBoxRef.current = false;
-        map.dragging.enable();
-
-        const bounds = tempBoxRef.current.getBounds();
-        const sw = bounds.getSouthWest();
-        const ne = bounds.getNorthEast();
-
-        try { map.removeLayer(tempBoxRef.current); } catch (err) {}
-        tempBoxRef.current = null;
-
-        if (Math.abs(sw.lat - ne.lat) > 0.0001 && Math.abs(sw.lng - ne.lng) > 0.0001) {
-          const minLat = Math.min(sw.lat, ne.lat);
-          const maxLat = Math.max(sw.lat, ne.lat);
-          const minLng = Math.min(sw.lng, ne.lng);
-          const maxLng = Math.max(sw.lng, ne.lng);
+        if (Math.abs(maxLat - minLat) > 0.0001 && Math.abs(maxLng - minLng) > 0.0001) {
           const geojson = {
             type: 'Feature',
             geometry: {
@@ -583,17 +561,93 @@ const MapViewer = forwardRef(function MapViewer({
           onRoiCreated?.(geojson);
           setDrawingMode?.(null);
         }
+
+        if (tempBoxRef.current) {
+          try { map.removeLayer(tempBoxRef.current); } catch (e) {}
+          tempBoxRef.current = null;
+        }
+        isMouseDown = false;
+        startPoint = null;
       };
 
+      const handleClick = (e) => {
+        if (!startPoint) {
+          startPoint = e.latlng;
+          if (tempBoxRef.current) {
+            try { map.removeLayer(tempBoxRef.current); } catch (err) {}
+          }
+          tempBoxRef.current = L.rectangle([e.latlng, e.latlng], {
+            interactive: false,
+            color: '#00f0ff',
+            weight: 2,
+            dashArray: '5, 5',
+            fillColor: '#00f0ff',
+            fillOpacity: 0.22
+          }).addTo(map);
+        } else {
+          finishBox(startPoint, e.latlng);
+        }
+      };
+
+      const handleMouseDown = (e) => {
+        if (e.originalEvent) e.originalEvent.preventDefault();
+        isMouseDown = true;
+        startPoint = e.latlng;
+        if (tempBoxRef.current) {
+          try { map.removeLayer(tempBoxRef.current); } catch (err) {}
+        }
+        tempBoxRef.current = L.rectangle([e.latlng, e.latlng], {
+          interactive: false,
+          color: '#00f0ff',
+          weight: 2,
+          dashArray: '5, 5',
+          fillColor: '#00f0ff',
+          fillOpacity: 0.22
+        }).addTo(map);
+      };
+
+      const handleMouseMove = (e) => {
+        if (!tempBoxRef.current || !startPoint) return;
+        tempBoxRef.current.setBounds(L.latLngBounds(startPoint, e.latlng));
+      };
+
+      const handleMouseUp = (e) => {
+        if (!isMouseDown || !startPoint) return;
+        const currentLatLng = e.latlng || (tempBoxRef.current ? tempBoxRef.current.getBounds().getNorthEast() : null);
+        if (currentLatLng && map.latLngToContainerPoint(startPoint).distanceTo(map.latLngToContainerPoint(currentLatLng)) > 15) {
+          finishBox(startPoint, currentLatLng);
+        }
+        isMouseDown = false;
+      };
+
+      const handleKeyDown = (e) => {
+        if (e.key === 'Escape') {
+          if (tempBoxRef.current) {
+            try { map.removeLayer(tempBoxRef.current); } catch (err) {}
+            tempBoxRef.current = null;
+          }
+          startPoint = null;
+          isMouseDown = false;
+          setDrawingMode?.(null);
+        }
+      };
+
+      map.on('click', handleClick);
       map.on('mousedown', handleMouseDown);
       map.on('mousemove', handleMouseMove);
       map.on('mouseup', handleMouseUp);
+      window.addEventListener('mouseup', handleMouseUp);
+      window.addEventListener('keydown', handleKeyDown);
 
       return () => {
+        map.off('click', handleClick);
         map.off('mousedown', handleMouseDown);
         map.off('mousemove', handleMouseMove);
         map.off('mouseup', handleMouseUp);
+        window.removeEventListener('mouseup', handleMouseUp);
+        window.removeEventListener('keydown', handleKeyDown);
         map.dragging.enable();
+        map.doubleClickZoom.enable();
         if (tempBoxRef.current) {
           try { map.removeLayer(tempBoxRef.current); } catch (err) {}
           tempBoxRef.current = null;
@@ -601,38 +655,23 @@ const MapViewer = forwardRef(function MapViewer({
       };
     }
 
+    // -------------------------------------------------------------
+    // POLYGON ROI: Click vertices, click start point or Enter to close
+    // -------------------------------------------------------------
     if (drawingMode === 'polygon') {
       polygonPointsRef.current = [];
       const markersGroup = L.layerGroup().addTo(map);
       drawingLayerGroupRef.current = markersGroup;
 
       const polyline = L.polyline([], {
+        interactive: false,
         color: '#00f0ff',
         weight: 2,
-        dashArray: '4, 4'
+        dashArray: '5, 5'
       }).addTo(map);
       tempPolylineRef.current = polyline;
 
-      const handleClick = (e) => {
-        polygonPointsRef.current.push(e.latlng);
-        L.circleMarker(e.latlng, {
-          radius: 5,
-          color: '#00f0ff',
-          fillColor: '#ffffff',
-          fillOpacity: 0.9,
-          weight: 2
-        }).addTo(markersGroup);
-        polyline.setLatLngs(polygonPointsRef.current);
-      };
-
-      const handleMouseMove = (e) => {
-        if (polygonPointsRef.current.length > 0) {
-          polyline.setLatLngs([...polygonPointsRef.current, e.latlng]);
-        }
-      };
-
-      const handleDblClick = (e) => {
-        L.DomEvent.stopPropagation(e);
+      const finishPolygon = () => {
         const pts = polygonPointsRef.current;
         if (pts.length >= 3) {
           const coords = pts.map(p => [p.lng, p.lat]);
@@ -658,14 +697,78 @@ const MapViewer = forwardRef(function MapViewer({
         polygonPointsRef.current = [];
       };
 
+      const handleClick = (e) => {
+        const pt = e.latlng;
+        // Check if clicking close to the first point when points >= 3
+        if (polygonPointsRef.current.length >= 3) {
+          const firstPt = polygonPointsRef.current[0];
+          const distPx = map.latLngToContainerPoint(pt).distanceTo(map.latLngToContainerPoint(firstPt));
+          if (distPx < 25) {
+            finishPolygon();
+            return;
+          }
+        }
+
+        polygonPointsRef.current.push(pt);
+
+        // Marker for vertex
+        const isFirst = polygonPointsRef.current.length === 1;
+        const marker = L.circleMarker(pt, {
+          interactive: isFirst,
+          radius: isFirst ? 7 : 5,
+          color: isFirst ? '#a855f7' : '#00f0ff',
+          fillColor: '#ffffff',
+          fillOpacity: 0.95,
+          weight: 2
+        }).addTo(markersGroup);
+
+        if (isFirst) {
+          marker.on('click', () => {
+            if (polygonPointsRef.current.length >= 3) {
+              finishPolygon();
+            }
+          });
+        }
+
+        polyline.setLatLngs(polygonPointsRef.current);
+      };
+
+      const handleMouseMove = (e) => {
+        if (polygonPointsRef.current.length > 0) {
+          polyline.setLatLngs([...polygonPointsRef.current, e.latlng]);
+        }
+      };
+
+      const handleDblClick = (e) => {
+        L.DomEvent.stopPropagation(e);
+        L.DomEvent.preventDefault(e);
+        finishPolygon();
+      };
+
+      const handleKeyDown = (e) => {
+        if (e.key === 'Enter') {
+          finishPolygon();
+        } else if (e.key === 'Escape') {
+          try { map.removeLayer(polyline); } catch (err) {}
+          try { map.removeLayer(markersGroup); } catch (err) {}
+          tempPolylineRef.current = null;
+          drawingLayerGroupRef.current = null;
+          polygonPointsRef.current = [];
+          setDrawingMode?.(null);
+        }
+      };
+
       map.on('click', handleClick);
       map.on('mousemove', handleMouseMove);
       map.on('dblclick', handleDblClick);
+      window.addEventListener('keydown', handleKeyDown);
 
       return () => {
         map.off('click', handleClick);
         map.off('mousemove', handleMouseMove);
         map.off('dblclick', handleDblClick);
+        window.removeEventListener('keydown', handleKeyDown);
+        map.doubleClickZoom.enable();
         if (tempPolylineRef.current) {
           try { map.removeLayer(tempPolylineRef.current); } catch (err) {}
           tempPolylineRef.current = null;
