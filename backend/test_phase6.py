@@ -46,8 +46,9 @@ def test_phase6_verification():
     assert h_resp.status_code == 200
     h_json = h_resp.json()
     print(f"    Health Status: {h_json}")
-    assert h_json.get("phase") == 6, f"Expected phase 6, got {h_json.get('phase')}"
-    print("    [PASS] Health check verified Phase 6 active!")
+    assert h_json.get("phase") >= 6, f"Expected phase >= 6, got {h_json.get('phase')}"
+    print(f"    [PASS] Health check verified Phase {h_json.get('phase')} active!")
+
 
     # -------------------------------------------------------------
     # 2. Known Geometry Ground Truth: 100m x 100m Square

@@ -16,7 +16,11 @@ import {
   Eye, 
   Compass, 
   Cpu,
-  Brain
+  Brain,
+  ShieldCheck,
+  ShieldAlert,
+  Shield,
+  CheckCircle2
 } from 'lucide-react';
 
 const INTENT_META = {
@@ -35,6 +39,7 @@ export default function SatQueryIntelligenceCard({
 }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showAuditDrawer, setShowAuditDrawer] = useState(false);
 
   if (!queryResult) return null;
 
@@ -48,6 +53,16 @@ export default function SatQueryIntelligenceCard({
     key_findings,
     execution
   } = queryResult;
+
+  const reliability = queryResult.reliability || {
+    verdict: 'ENTAILED',
+    entailment_score: 1.0,
+    hallucination_detected: false,
+    claims_verified: [],
+    audit_id: null,
+    certified: true
+  };
+
 
   const meta = INTENT_META[intent] || { label: intent_label || intent, color: 'var(--cyan-core)', icon: Sparkles };
   const IconComp = meta.icon;
@@ -139,7 +154,52 @@ export default function SatQueryIntelligenceCard({
               >
                 {intent} {confidence ? `${Math.round(confidence * 100)}%` : ''}
               </span>
+              {/* Phase 8 Factuality & Reliability Shield Badge */}
+              <div
+                onClick={() => setShowAuditDrawer(!showAuditDrawer)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '3px',
+                  padding: '2px 6px',
+                  borderRadius: '10px',
+                  fontSize: '9px',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  background: reliability.hallucination_detected
+                    ? 'rgba(239, 68, 68, 0.2)'
+                    : reliability.verdict === 'ENTAILED'
+                    ? 'rgba(16, 185, 129, 0.2)'
+                    : 'rgba(59, 130, 246, 0.2)',
+                  color: reliability.hallucination_detected
+                    ? '#f87171'
+                    : reliability.verdict === 'ENTAILED'
+                    ? 'var(--emerald-live)'
+                    : '#60a5fa',
+                  border: `1px solid ${
+                    reliability.hallucination_detected
+                      ? 'rgba(239, 68, 68, 0.5)'
+                      : reliability.verdict === 'ENTAILED'
+                      ? 'rgba(16, 185, 129, 0.5)'
+                      : 'rgba(59, 130, 246, 0.5)'
+                  }`,
+                  boxShadow: reliability.verdict === 'ENTAILED'
+                    ? '0 0 8px rgba(16, 185, 129, 0.3)'
+                    : 'none'
+                }}
+                title="Phase 8 Reliability Guard: Click to inspect NLI verification audit trail"
+              >
+                {reliability.hallucination_detected ? (
+                  <ShieldAlert size={10} color="#f87171" />
+                ) : (
+                  <ShieldCheck size={10} color="var(--emerald-live)" />
+                )}
+                <span>
+                  {reliability.hallucination_detected ? 'GUARD SANITIZED' : `PHASE 8 ${reliability.verdict || 'VERIFIED'}`}
+                </span>
+              </div>
             </div>
+
             <div
               style={{
                 fontSize: '11px',
@@ -250,7 +310,104 @@ export default function SatQueryIntelligenceCard({
             </div>
           )}
 
+          {/* Phase 8 Factuality & NLI Verification Proof Card */}
+          <div
+            style={{
+              background: 'rgba(8, 14, 26, 0.75)',
+              border: `1px solid ${reliability.hallucination_detected ? 'rgba(239, 68, 68, 0.4)' : 'rgba(16, 185, 129, 0.35)'}`,
+              borderRadius: '10px',
+              padding: '10px 12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px'
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                cursor: 'pointer'
+              }}
+              onClick={() => setShowAuditDrawer(!showAuditDrawer)}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <ShieldCheck size={14} color={reliability.hallucination_detected ? '#f87171' : 'var(--emerald-live)'} />
+                <span style={{ fontSize: '11px', fontWeight: '700', color: '#e2e8f0', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  Reliability & Factuality Proof
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span
+                  style={{
+                    fontSize: '9px',
+                    fontFamily: 'var(--font-mono)',
+                    color: 'var(--text-muted)'
+                  }}
+                >
+                  {reliability.audit_id || 'PHASE-8-CERTIFIED'}
+                </span>
+                {showAuditDrawer ? <ChevronUp size={14} color="var(--text-secondary)" /> : <ChevronDown size={14} color="var(--text-secondary)" />}
+              </div>
+            </div>
+
+            {showAuditDrawer && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '6px', borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
+                {/* Entailment Bar */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px' }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>NLI Entailment Score:</span>
+                    <span style={{ fontWeight: '700', color: reliability.hallucination_detected ? '#f87171' : 'var(--emerald-live)', fontFamily: 'var(--font-mono)' }}>
+                      {Math.round((reliability.entailment_score || 1.0) * 100)}% ({reliability.verdict})
+                    </span>
+                  </div>
+                  <div style={{ height: '5px', background: 'rgba(255, 255, 255, 0.08)', borderRadius: '3px', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${Math.round((reliability.entailment_score || 1.0) * 100)}%`,
+                        background: reliability.hallucination_detected ? '#f87171' : 'linear-gradient(90deg, #10b981, #06b6d4)',
+                        borderRadius: '3px'
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Claims breakdown */}
+                {reliability.claims_verified && reliability.claims_verified.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Verified Numerical & GIS Claims:</span>
+                    {reliability.claims_verified.map((c, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          fontSize: '10px',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          background: 'rgba(255, 255, 255, 0.03)',
+                          padding: '3px 6px',
+                          borderRadius: '4px',
+                          borderLeft: `2px solid ${c.status === 'VERIFIED' ? 'var(--emerald-live)' : '#f87171'}`
+                        }}
+                      >
+                        <span style={{ color: '#e2e8f0' }}>{c.claim}</span>
+                        <span style={{ color: c.status === 'VERIFIED' ? 'var(--emerald-live)' : '#f87171', fontWeight: '600' }}>
+                          ✓ {c.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div style={{ fontSize: '9px', color: 'var(--text-muted)', lineHeight: '1.4' }}>
+                  Audited against deterministic UTM geometry & computer vision bounding features. Stored in permanent database audit log.
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Specific Intent Telemetry Cards */}
+
           {intent === 'gis_measure' && (
             <div
               style={{

@@ -2,7 +2,7 @@
 
 **Project Title:** SatQuery AI — Multi-Modal Geospatial Intelligence & Natural Language Copilot  
 **ISRO Problem Statement:** SIH26167 (Development of AI/ML-driven Natural Language and Multi-Modal Satellite Remote Sensing Geoportal)  
-**Version:** v0.7.0 (Production Prototype)  
+**Version:** v0.8.0 (Production Prototype)  
 **Repository:** `SatQuery AI`  
 
 ---
@@ -19,7 +19,9 @@ SatQuery AI is an end-to-end multi-modal geospatial intelligence platform design
 7. **Vision-Language Model (VLM)** (Salesforce BLIP-VQA grounded spatial dialogue and question answering).
 8. **Deterministic Geospatial Reasoning Engine** (mathematically verified UTM equal-area measurements, GEOS intersection, STRtree proximity).
 9. **Grounded Evidence Bundler** (cryptographic SHA-256 evidence packages with annotated visual PNGs and citation manifests).
-10. **Curated Global Multi-City Dataset** (9 world cities, 27 calibrated GeoTIFFs, and comprehensive landcover/radar reports).
+10. **Reliability & Factuality Layer** (directional NLI entailment verification, numerical fact-checking, automated hallucination suppression, persistent SQLite/PostgreSQL audit logs).
+11. **Curated Global Multi-City Dataset** (10 world cities including Nagpur and Jammu, calibrated GeoTIFFs, and comprehensive landcover/radar reports).
+
 
 ---
 
@@ -49,8 +51,10 @@ SatQuery AI is an end-to-end multi-modal geospatial intelligence platform design
 │   ├── /query/       -> Sentence-Transformers intent router & global geocoder proxy     │
 │   ├── /vlm/         -> BLIP-VQA grounded spatial question answering & captioning       │
 │   ├── /gis/         -> Deterministic UTM equal-area, GEOS intersection, distance       │
-│   └── /evidence/    -> Cryptographic SHA-256 evidence bundler & annotated visual PNGs  │
+│   ├── /evidence/    -> Cryptographic SHA-256 evidence bundler & annotated visual PNGs  │
+│   └── /reliability/ -> NLI factuality verifier, hallucination guard & audit logs       │
 ├────────────────────────────────────────────────────────────────────────────────────────┤
+
 │  [Core AI/ML & Geospatial Libraries]                                                  │
 │   • PyTorch (CUDA / CPU)            • Ultralytics YOLOv8-OBB                           │
 │   • Hugging Face Transformers       • Sentence-Transformers (all-MiniLM-L6-v2)         │
@@ -180,6 +184,17 @@ SatQuery AI is an end-to-end multi-modal geospatial intelligence platform design
   4. **Citation Manifest:** Sensor details, acquisition time, CRS, resolution, and algorithmic pipeline lineage.
 
 ---
+
+### Phase 8: Reliability & Factuality Layer
+- **Engine:** `backend/app/modules/reliability/verifier.py` & `backend/app/modules/reliability/router.py`
+- **Function:** Guarantees that AI answers never hallucinate unobserved objects or erroneous measurements:
+  1. **Numerical & GIS Claim Verification:** Automatically extracts claimed object counts, metric hectares, and land-use categories from candidate model responses and verifies them against deterministic detector/UTM ground truth.
+  2. **Directional NLI Entailment:** Computes natural language entailment between synthesized evidence premises and answer hypotheses.
+  3. **Automated Hallucination Suppression & Correction:** If a contradiction is detected, automatically flags the response (`HALLUCINATION_DETECTED`), suppresses false claims, and injects a certified correction grounded in verified telemetry.
+  4. **Permanent Audit Trail:** Persists `{query_id, query_text, image_id, raw_answer, verified_answer, verdict, entailment_score, latency_ms}` in the database (`audit_logs` table) with queryable REST endpoints (`/reliability/verify`, `/reliability/logs`, `/reliability/stats`).
+
+---
+
 
 ## 4. Multi-City Satellite Dataset (`data/`)
 

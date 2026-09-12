@@ -50,8 +50,10 @@ SatQuery-AI/
 | **5** | **VLM Grounded Reasoning** | **Complete (100%)** | SatQueryVQA (BLIP-VRSBench) multimodal visual question answering and scene captioning conditioned on upstream CV/GIS telemetry. Verified via `test_phase5.py`. |
 | **6** | **Deterministic Geospatial Engine** | **Complete (100%)** | Mathematical, audit-grade geodesic calculations via automated local UTM equal-area reprojection (`pyproj`) and Shapely 2.0. Exact area, perimeter, Euclidean distance, GEOS intersection, and STRtree spatial proximity buffering. Verified via `test_phase6.py`. |
 | **7** | **Grounded Evidence Bundler** | **Complete (100%)** | Cybernetic visual overlays (PNG), vectorized GeoJSON contours, provenance metadata, and permanent audit manifest packaging (`/evidence/generate`, `/evidence/{id}`). |
+| **8** | **Reliability & Factuality Layer** | **Complete (100%)** | Directional Natural Language Inference (NLI) verification, numerical fact-checking, automated hallucination suppression, persistent database audit logs (`/reliability/verify`, `/reliability/logs`, `/reliability/stats`), and UI certified shields. Verified via `test_phase8.py`. |
 
 ---
+
 
 ## Quick Start Guide
 
@@ -114,7 +116,13 @@ Run Phase 6 deterministic GIS & Phase 7 evidence verification tests:
 python test_phase6.py
 ```
 
+Run Phase 8 reliability & factuality layer verification tests:
+```bash
+python test_phase8.py
+```
+
 #### Frontend (React + Vite)
+
 ```bash
 cd frontend
 npm install

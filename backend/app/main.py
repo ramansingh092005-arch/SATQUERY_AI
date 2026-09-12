@@ -13,6 +13,8 @@ from app.modules.query.router import router as query_router
 from app.modules.gis.router import router as gis_router
 from app.modules.vlm.router import router as vlm_router
 from app.modules.evidence.router import router as evidence_router
+from app.modules.reliability.router import router as reliability_router
+
 
 
 import asyncio
@@ -28,34 +30,40 @@ Base.metadata.create_all(bind=engine)
 async def lifespan(app: FastAPI):
     # Startup: ensure tables exist
     Base.metadata.create_all(bind=engine)
-    logger.info("Initializing SatQuery AI Phase 3 Engines...")
-    try:
-        from app.modules.vision.detector import get_obb_model
-        await asyncio.to_thread(get_obb_model)
-        logger.info("YOLOv8-OBB vision model warmed and ready.")
-    except Exception as e:
-        logger.warning(f"Could not pre-warm YOLO model at boot: {e}")
+    logger.info("SatQuery AI database initialized.")
 
-    try:
-        from app.modules.change.model import get_change_model
-        await asyncio.to_thread(get_change_model)
-        logger.info("SiameseUNet Change Detection model warmed and ready.")
-    except Exception as e:
-        logger.warning(f"Could not pre-warm SiameseUNet at boot: {e}")
+    async def warm_models():
+        logger.info("Pre-warming SatQuery AI engines in background...")
+        try:
+            from app.modules.vision.detector import get_obb_model
+            await asyncio.to_thread(get_obb_model)
+            logger.info("YOLOv8-OBB vision model warmed and ready.")
+        except Exception as e:
+            logger.warning(f"Could not pre-warm YOLO model: {e}")
 
-    try:
-        from app.modules.query.parser import get_query_parser
-        await asyncio.to_thread(get_query_parser)
-        logger.info("Natural Language Query Parser warmed and ready.")
-    except Exception as e:
-        logger.warning(f"Could not pre-warm QueryParser at boot: {e}")
+        try:
+            from app.modules.change.model import get_change_model
+            await asyncio.to_thread(get_change_model)
+            logger.info("SiameseUNet Change Detection model warmed and ready.")
+        except Exception as e:
+            logger.warning(f"Could not pre-warm SiameseUNet: {e}")
 
-    try:
-        from app.modules.vlm.model import get_vlm_model
-        await asyncio.to_thread(get_vlm_model)
-        logger.info("SatQueryVQA (BLIP-VRSBench) warmed and ready.")
-    except Exception as e:
-        logger.warning(f"Could not pre-warm SatQueryVQA at boot: {e}")
+        try:
+            from app.modules.query.parser import get_query_parser
+            await asyncio.to_thread(get_query_parser)
+            logger.info("Natural Language Query Parser warmed and ready.")
+        except Exception as e:
+            logger.warning(f"Could not pre-warm QueryParser: {e}")
+
+        try:
+            from app.modules.vlm.model import get_vlm_model
+            await asyncio.to_thread(get_vlm_model)
+            logger.info("SatQueryVQA (BLIP-VRSBench) warmed and ready.")
+        except Exception as e:
+            logger.warning(f"Could not pre-warm SatQueryVQA: {e}")
+
+    # Launch model warming as background task so HTTP port 8000 is immediately open & responsive
+    asyncio.create_task(warm_models())
 
     yield
     # Shutdown
@@ -65,8 +73,8 @@ from fastapi.responses import RedirectResponse
 
 app = FastAPI(
     title="SatQuery AI",
-    version="0.6.0",
-    description="AI-powered Satellite Imagery Analysis & Reasoning Engine (Phase 6: Deterministic Geospatial Engine)",
+    version="0.8.0",
+    description="AI-powered Satellite Imagery Analysis & Reasoning Engine (Phase 8: Reliability & Factuality Layer)",
     docs_url="/docs",
     redoc_url="/redoc",
     openapi_url="/openapi.json",
@@ -91,6 +99,7 @@ app.include_router(query_router)
 app.include_router(gis_router)
 app.include_router(vlm_router)
 app.include_router(evidence_router)
+app.include_router(reliability_router)
 
 # Mount static evidence storage directory
 EVIDENCE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "data", "evidence"))
@@ -111,5 +120,6 @@ async def doc_redirect():
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "app": "SatQuery AI", "phase": 6}
+    return {"status": "ok", "app": "SatQuery AI", "phase": 8}
+
 
