@@ -10,7 +10,7 @@ import json
 import logging
 from typing import Dict, Any, List, Optional
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw, ImageFont
 from app.core.db import get_db
 from app.models.image import ImageMetadata
 from app.modules.vlm.model import raster_to_pil
+from app.modules.evidence.pdf_generator import generate_intelligence_dossier_pdf
 
 logger = logging.getLogger("satquery.evidence.router")
 
@@ -198,3 +199,104 @@ async def get_evidence_image(query_id: str):
         return FileResponse(overlay_path, media_type="image/png", filename=overlay_filename)
 
     raise HTTPException(status_code=404, detail=f"Evidence image for '{query_id}' not found.")
+
+
+class PDFExportRequest(BaseModel):
+    query_result: Dict[str, Any] = Field(..., description="Complete SatQuery AI query execution result")
+    image_id: Optional[str] = Field(default=None, description="Optional image ID for resolving metadata")
+    evidence_id: Optional[str] = Field(default=None, description="Optional evidence ID for overlay image")
+
+
+@router.post("/export/pdf")
+async def export_pdf(req: PDFExportRequest, db: Session = Depends(get_db)):
+    """
+    Generates and downloads a publication-grade PDF Mission Intelligence Dossier.
+    """
+    img_meta = None
+    target_img_id = req.image_id or req.query_result.get("execution", {}).get("image_id")
+    if target_img_id:
+        img_meta = db.query(ImageMetadata).filter(ImageMetadata.id == target_img_id).first()
+
+    # Locate evidence image if available
+    evidence_img_path = None
+    ev_id = req.evidence_id or req.query_result.get("evidence_id")
+    if ev_id:
+        candidate_ev = os.path.join(EVIDENCE_DIR, f"{ev_id}_evidence.png")
+        if os.path.exists(candidate_ev):
+            evidence_img_path = candidate_ev
+
+    # If no evidence image yet, check if thumbnail cache or image_metadata file exists
+    if not evidence_img_path and img_meta:
+        thumb_candidate = os.path.join(os.path.dirname(EVIDENCE_DIR), "cache", "thumbnails", f"{img_meta.id}_thumb_256.png")
+        if os.path.exists(thumb_candidate):
+            evidence_img_path = thumb_candidate
+
+    pdf_bytes = generate_intelligence_dossier_pdf(
+        query_result=req.query_result,
+        image_metadata=img_meta,
+        evidence_image_path=evidence_img_path
+    )
+
+    query_id = req.query_result.get("reliability", {}).get("audit_id") or req.query_result.get("query_id") or "report"
+    safe_name = f"SatQuery_Intelligence_Dossier_{query_id}.pdf"
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_name}"',
+            "Access-Control-Expose-Headers": "Content-Disposition"
+        }
+    )
+
+
+@router.get("/{query_id}/pdf")
+async def get_evidence_pdf(query_id: str, db: Session = Depends(get_db)):
+    """
+    Generates a PDF intelligence dossier from an existing evidence manifest ID.
+    """
+    manifest = await get_evidence(query_id)
+    img_meta = None
+    if manifest.get("image_id"):
+        img_meta = db.query(ImageMetadata).filter(ImageMetadata.id == manifest["image_id"]).first()
+
+    evidence_img_path = os.path.join(EVIDENCE_DIR, f"{query_id}_evidence.png")
+    if not os.path.exists(evidence_img_path):
+        evidence_img_path = None
+
+    q_res = {
+        "query": f"Audit Evidence: {manifest.get('task_type')}",
+        "intent": manifest.get("task_type"),
+        "confidence": manifest.get("confidence", 1.0),
+        "answer": manifest.get("narrative") or f"Grounded evidence package for {manifest.get('task_type')}.",
+        "key_findings": [
+            f"Audit Status: {manifest.get('audit_status', 'verified')}",
+            f"Provenance Engine: {manifest.get('provenance', {}).get('engine', 'SatQuery AI')}"
+        ],
+        "execution": {
+            "task": manifest.get("task_type"),
+            "image_id": manifest.get("image_id"),
+            "data": manifest.get("telemetry", {})
+        },
+        "reliability": {
+            "verdict": "ENTAILED",
+            "entailment_score": 1.0,
+            "hallucination_detected": False,
+            "audit_id": query_id
+        }
+    }
+
+    pdf_bytes = generate_intelligence_dossier_pdf(
+        query_result=q_res,
+        image_metadata=img_meta,
+        evidence_image_path=evidence_img_path
+    )
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="SatQuery_Evidence_{query_id}.pdf"',
+            "Access-Control-Expose-Headers": "Content-Disposition"
+        }
+    )

@@ -20,7 +20,9 @@ import {
   ShieldCheck,
   ShieldAlert,
   Shield,
-  CheckCircle2
+  CheckCircle2,
+  FileText,
+  Loader2
 } from 'lucide-react';
 
 const INTENT_META = {
@@ -40,6 +42,7 @@ export default function SatQueryIntelligenceCard({
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showAuditDrawer, setShowAuditDrawer] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   if (!queryResult) return null;
 
@@ -87,6 +90,43 @@ export default function SatQueryIntelligenceCard({
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+  };
+
+  const handleExportPDF = async () => {
+    try {
+      setExportingPdf(true);
+      const response = await fetch('/evidence/export/pdf', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          query_result: queryResult,
+          image_id: execution?.image_id,
+          evidence_id: queryResult?.evidence_id
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`PDF export failed with status ${response.status}`);
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      const auditId = reliability?.audit_id || 'report';
+      link.download = `SatQuery_Intelligence_Dossier_${auditId}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Error downloading PDF:', err);
+      alert('Failed to export PDF dossier. Check backend console.');
+    } finally {
+      setExportingPdf(false);
+    }
   };
 
   return (
@@ -789,6 +829,34 @@ export default function SatQueryIntelligenceCard({
                 </button>
               </>
             )}
+
+            <button
+              onClick={handleExportPDF}
+              disabled={exportingPdf}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px',
+                background: 'linear-gradient(135deg, rgba(2, 132, 199, 0.25), rgba(8, 145, 178, 0.35))',
+                border: '1px solid rgba(0, 240, 255, 0.5)',
+                boxShadow: '0 0 10px rgba(0, 240, 255, 0.25)',
+                borderRadius: '8px',
+                padding: '6px 10px',
+                color: '#e0f2fe',
+                fontSize: '11px',
+                fontWeight: '700',
+                cursor: exportingPdf ? 'wait' : 'pointer',
+                opacity: exportingPdf ? 0.7 : 1
+              }}
+              title="Download official publication-grade ISRO SIH26167 intelligence dossier PDF"
+            >
+              {exportingPdf ? (
+                <Loader2 size={12} style={{ animation: 'spin 1s linear infinite' }} color="var(--cyan-core)" />
+              ) : (
+                <FileText size={12} color="var(--cyan-core)" />
+              )}
+              <span>{exportingPdf ? 'Exporting...' : 'PDF Dossier'}</span>
+            </button>
 
             <button
               onClick={handleCopy}
