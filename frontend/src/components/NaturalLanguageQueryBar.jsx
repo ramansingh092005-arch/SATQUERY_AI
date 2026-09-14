@@ -326,8 +326,8 @@ export default function NaturalLanguageQueryBar({
     <div
       style={{
         position: 'absolute',
-        top: '16px',
-        left: '392px',
+        top: '14px',
+        left: '72px',
         right: '24px',
         display: 'flex',
         justifyContent: 'center',

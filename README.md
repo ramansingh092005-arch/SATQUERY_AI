@@ -31,6 +31,9 @@ SatQuery-AI/
 │   ├── README.md       # Ingestion specifications and data formats
 │   └── .gitkeep
 │
+├── docs/               # System documentation & technical specifications
+│   └── TECH_STACK.md   # Comprehensive technology stack & architecture matrix
+│
 └── model/              # Deep learning model registry, weights & checkpoints
     ├── weights/        # Trained weights (*.pt, *.onnx) for Fusion, YOLOv8, and U-Net
     ├── README.md       # Model architecture documentation & training details

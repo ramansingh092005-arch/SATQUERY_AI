@@ -257,20 +257,37 @@ class TaskDispatcher:
             num_feat = result.get("total_features", 0)
             overlay_available = num_feat > 0
 
-            if ch_detected:
-                answer = f"Bi-temporal change detection detected {num_feat} changed clusters ({ha:,.2f} ha) between '{img_a.filename}' and '{img_b.filename}'."
-                key_findings = [f"Changed Area: {ha:,.2f} ha", f"Change Clusters: {num_feat}"]
-            else:
-                answer = f"No significant structural changes detected across '{img_a.filename}' and '{img_b.filename}'."
-                key_findings = ["Zero significant change clusters detected"]
+            # Invoke multi-image VLM change explanation
+            try:
+                vlm = get_vlm_model()
+                vlm_res = vlm.explain_bi_temporal_change(
+                    raster_path_a=img_a.file_path,
+                    raster_path_b=img_b.file_path,
+                    change_data=result,
+                    user_query=parse_result.get("query")
+                )
+                answer = vlm_res.get("vlm_explanation")
+                key_findings = vlm_res.get("primary_changes", [f"Changed Area: {ha:,.2f} ha", f"Change Clusters: {num_feat}"])
+                result.update(vlm_res)
+                summary_text = vlm_res.get("dominant_transition") or f"Detected {num_feat} change clusters ({ha:,.1f} ha)"
+            except Exception as e:
+                logger.warning(f"Error generating VLM change explanation in dispatcher: {e}")
+                if ch_detected:
+                    answer = f"Bi-temporal change detection detected {num_feat} changed clusters ({ha:,.2f} ha) between '{img_a.filename}' and '{img_b.filename}'."
+                    key_findings = [f"Changed Area: {ha:,.2f} ha", f"Change Clusters: {num_feat}"]
+                else:
+                    answer = f"No significant structural changes detected across '{img_a.filename}' and '{img_b.filename}'."
+                    key_findings = ["Zero significant change clusters detected"]
+                summary_text = f"{'Changes detected: ' + str(num_feat) + ' clusters (' + str(ha) + ' ha)' if ch_detected else 'No significant changes detected.'}"
 
             execution_result = {
                 "task": "change",
                 "image_id_1": target_img_id,
                 "image_id_2": target_img_2_id,
                 "data": result,
-                "summary": f"{'Changes detected: ' + str(num_feat) + ' clusters (' + str(ha) + ' ha)' if ch_detected else 'No significant changes detected across acquisitions.'}"
+                "summary": summary_text
             }
+
 
         # 5. Scene Intelligence & Analytical Captioning (VQA / Caption via BLIP-VQA)
         elif intent == "vqa_caption":

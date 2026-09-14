@@ -78,12 +78,28 @@ async def run_change_detection(
     result["filename_1"] = rec1.filename
     result["filename_2"] = rec2
 
-    # Check for city multi-temporal analysis report
-    import json
-    change_brief = None
-    dominant_transition = None
-    primary_changes = []
+    # Run Multi-Image VLM Change Reasoning
+    from app.modules.vlm.model import get_vlm_model
+    try:
+        vlm = get_vlm_model()
+        vlm_res = await asyncio.to_thread(
+            vlm.explain_bi_temporal_change,
+            rec1.file_path,
+            rec2.file_path,
+            result
+        )
+        result["vlm_explanation"] = vlm_res.get("vlm_explanation")
+        result["visual_perception"] = vlm_res.get("visual_perception")
+        result["semantic_transition"] = vlm_res.get("semantic_transition")
+        dominant_transition = vlm_res.get("dominant_transition")
+        primary_changes = vlm_res.get("primary_changes")
+        change_brief = vlm_res.get("vlm_explanation")
+    except Exception as e:
+        logger.warning(f"VLM change explanation generation error: {e}")
+        vlm_res = {}
 
+    # Check for city multi-temporal analysis report if available
+    import json
     for rec in [rec1, rec2]:
         if rec.file_path:
             city_dir = os.path.dirname(rec.file_path)
@@ -94,9 +110,10 @@ async def run_change_detection(
                         rep = json.load(f)
                         dyn = rep.get("bi_temporal_change_dynamics", {})
                         if dyn:
-                            dominant_transition = dyn.get("dominant_transition")
-                            primary_changes = dyn.get("primary_changes", [])
-                            change_brief = f"{dominant_transition}: " + "; ".join(primary_changes[:3])
+                            if not dominant_transition:
+                                dominant_transition = dyn.get("dominant_transition")
+                            if not primary_changes:
+                                primary_changes = dyn.get("primary_changes", [])
                             break
                 except Exception as e:
                     logger.debug(f"Could not load analysis report: {e}")
@@ -106,8 +123,8 @@ async def run_change_detection(
             ha = result.get("change_area_hectares", 0)
             clusters = result.get("total_features", 0)
             pct = result.get("change_percentage", 0)
-            dominant_transition = "Structural Building & Surface Texture Expansion"
-            primary_changes = [
+            dominant_transition = dominant_transition or "Structural Building & Surface Texture Expansion"
+            primary_changes = primary_changes or [
                 f"Detected {clusters} structural change clusters covering {ha:,.1f} ha ({pct}% of scene)",
                 "Identified high-contrast building additions and rooftop alterations",
                 "Modified ground texture and road/corridor infrastructure"
@@ -124,3 +141,65 @@ async def run_change_detection(
     result["city"] = rec1.city or rec2.city or "Global"
 
     return result
+
+
+class ChangeExplainRequest(BaseModel):
+    image_id_1: str
+    image_id_2: str
+    query: Optional[str] = "What changed between these satellite acquisitions?"
+    threshold: Optional[float] = Field(default=0.4, ge=0.05, le=0.95)
+    min_area_pixels: Optional[int] = Field(default=15, ge=1)
+
+
+@router.post("/explain")
+async def explain_changes(
+    req: ChangeExplainRequest,
+    db: Session = Depends(get_db)
+):
+    """
+    Multi-modal VLM Change Explanation endpoint:
+    Runs Siamese U-Net change detection and invokes the Vision-Language Model
+    to generate grounded natural-language answers describing what changed, where, and what type.
+    """
+    rec1 = _get_image_record(req.image_id_1, db)
+    rec2 = _get_image_record(req.image_id_2, db)
+
+    # 1. Detect changes
+    change_res = await asyncio.to_thread(
+        detect_changes,
+        raster_path_a=rec1.file_path,
+        raster_path_b=rec2.file_path,
+        threshold=req.threshold,
+        min_area_pixels=req.min_area_pixels
+    )
+
+    # 2. Generate grounded VLM explanation
+    from app.modules.vlm.model import get_vlm_model
+    vlm = get_vlm_model()
+    explanation_res = await asyncio.to_thread(
+        vlm.explain_bi_temporal_change,
+        rec1.file_path,
+        rec2.file_path,
+        change_res,
+        req.query
+    )
+
+    return {
+        "status": "success",
+        "image_id_1": req.image_id_1,
+        "image_id_2": req.image_id_2,
+        "filename_1": rec1.filename,
+        "filename_2": rec2.filename,
+        "query": req.query,
+        "change_detected": change_res.get("change_detected", False),
+        "total_features": change_res.get("total_features", 0),
+        "change_area_hectares": change_res.get("change_area_hectares", 0.0),
+        "change_percentage": change_res.get("change_percentage", 0.0),
+        "vlm_explanation": explanation_res.get("vlm_explanation"),
+        "visual_perception": explanation_res.get("visual_perception"),
+        "semantic_transition": explanation_res.get("semantic_transition"),
+        "dominant_transition": explanation_res.get("dominant_transition"),
+        "primary_changes": explanation_res.get("primary_changes"),
+        "geojson": change_res.get("geojson")
+    }
+

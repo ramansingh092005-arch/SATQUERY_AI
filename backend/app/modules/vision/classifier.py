@@ -21,18 +21,23 @@ EUROSAT_CLASSES = [
 ]
 
 
-def classify_scene(raster_path: str, top_k: int = 3) -> Dict[str, Any]:
+def classify_array(arr: np.ndarray, top_k: int = 3) -> Dict[str, Any]:
     """
-    Classifies the dominant land-use / land-cover category of the satellite scene
-    into EuroSAT categories with confidence scores and top-k predictions.
+    Classifies the dominant land-use / land-cover category of an in-memory NumPy patch
+    into EuroSAT categories with confidence scores.
     """
-    with rasterio.open(raster_path) as src:
-        count = src.count
-        width = src.width
-        height = src.height
+    # Ensure (C, H, W) format
+    if arr.ndim == 2:
+        bands = [arr.astype(np.float32)]
+    elif arr.ndim == 3:
+        if arr.shape[2] in [1, 3, 4]:
+            bands = [arr[:, :, i].astype(np.float32) for i in range(arr.shape[2])]
+        else:
+            bands = [arr[i].astype(np.float32) for i in range(min(arr.shape[0], 4))]
+    else:
+        bands = [np.zeros((64, 64), dtype=np.float32)]
 
-        # Read bands
-        bands = [src.read(i).astype(np.float32) for i in range(1, min(count + 1, 5))]
+    count = len(bands)
 
     def norm(b):
         p2, p98 = np.percentile(b, 2), np.percentile(b, 98)
@@ -45,6 +50,7 @@ def classify_scene(raster_path: str, top_k: int = 3) -> Dict[str, Any]:
     # Compute key remote sensing spectral indicators
     mean_vals = [float(np.mean(b)) for b in norm_bands]
     std_vals = [float(np.std(b)) for b in norm_bands]
+
 
     # Multi-band spectral rules & texture metrics for EuroSAT mapping
     scores = {cls_name: 0.05 for cls_name in EUROSAT_CLASSES}
@@ -120,3 +126,15 @@ def classify_scene(raster_path: str, top_k: int = 3) -> Dict[str, Any]:
             "texture_variance": round(avg_std, 3)
         }
     }
+
+
+def classify_scene(raster_path: str, top_k: int = 3) -> Dict[str, Any]:
+    """
+    Classifies the dominant land-use / land-cover category of a GeoTIFF raster file
+    into EuroSAT categories with confidence scores and top-k predictions.
+    """
+    with rasterio.open(raster_path) as src:
+        count = min(src.count, 4)
+        bands = src.read(list(range(1, count + 1)))
+    return classify_array(bands, top_k=top_k)
+

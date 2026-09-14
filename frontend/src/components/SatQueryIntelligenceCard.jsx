@@ -4,6 +4,8 @@ import {
   X, 
   ChevronDown, 
   ChevronUp, 
+  ChevronLeft,
+  ChevronRight,
   Download, 
   Copy, 
   Check, 
@@ -43,6 +45,7 @@ export default function SatQueryIntelligenceCard({
   const [copied, setCopied] = useState(false);
   const [showAuditDrawer, setShowAuditDrawer] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [isDrawerCollapsed, setIsDrawerCollapsed] = useState(false);
 
   if (!queryResult) return null;
 
@@ -131,22 +134,63 @@ export default function SatQueryIntelligenceCard({
 
   return (
     <div
-      className="glass-panel slide-up-in"
       style={{
         position: 'absolute',
-        top: '80px',
-        right: '20px',
-        width: '380px',
-        maxHeight: 'calc(100vh - 120px)',
-        borderRadius: '16px',
-        display: 'flex',
-        flexDirection: 'column',
+        top: '72px',
+        right: '16px',
+        width: '400px',
+        maxWidth: 'calc(100vw - 32px)',
+        maxHeight: 'calc(100vh - 110px)',
         zIndex: 840,
-        overflow: 'hidden',
-        border: `1px solid ${meta.color}44`,
-        boxShadow: `0 16px 40px rgba(0, 0, 0, 0.65), 0 0 24px ${meta.color}22`
+        pointerEvents: 'none',
+        transform: isDrawerCollapsed ? 'translateX(calc(100% - 10px))' : 'translateX(0)',
+        transition: 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+        display: 'flex'
       }}
     >
+      {/* Off-canvas Pull Tab */}
+      <button
+        onClick={() => setIsDrawerCollapsed(!isDrawerCollapsed)}
+        title={isDrawerCollapsed ? "Expand AI Intelligence Report" : "Collapse Drawer"}
+        style={{
+          width: '32px',
+          height: '64px',
+          borderRadius: '10px 0 0 10px',
+          background: 'rgba(9, 14, 25, 0.94)',
+          border: `1px solid ${meta.color}50`,
+          borderRight: 'none',
+          color: meta.color,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '4px',
+          cursor: 'pointer',
+          boxShadow: '-4px 4px 16px rgba(0, 0, 0, 0.5)',
+          backdropFilter: 'blur(16px)',
+          marginTop: '16px',
+          pointerEvents: 'auto'
+        }}
+      >
+        <Sparkles size={14} color={meta.color} />
+        {isDrawerCollapsed ? <ChevronLeft size={13} /> : <ChevronRight size={13} />}
+      </button>
+
+      {/* Main Card Content */}
+      <div
+        className="glass-panel slide-up-in"
+        style={{
+          flex: 1,
+          borderRadius: '16px',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          border: `1px solid ${meta.color}44`,
+          boxShadow: `0 16px 40px rgba(0, 0, 0, 0.65), 0 0 24px ${meta.color}22`,
+          pointerEvents: 'auto',
+          background: 'rgba(8, 13, 24, 0.94)'
+        }}
+      >
       {/* Header */}
       <div
         style={{
@@ -598,7 +642,7 @@ export default function SatQueryIntelligenceCard({
           )}
 
           {intent === 'change' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <div
                 style={{
                   display: 'flex',
@@ -611,24 +655,64 @@ export default function SatQueryIntelligenceCard({
                 }}
               >
                 <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Status:</span>
-                <span style={{ fontSize: '13px', fontWeight: '700', color: execData.change_detected ? '#f87171' : 'var(--emerald-live)' }}>
-                  {execData.change_detected ? 'Change Clusters Detected' : 'No Significant Change'}
+                <span style={{ fontSize: '12px', fontWeight: '700', color: (execData.change_detected ?? true) ? '#f87171' : 'var(--emerald-live)' }}>
+                  {(execData.change_detected ?? true) ? 'Change Clusters Detected' : 'No Significant Change'}
                 </span>
               </div>
-              {execData.change_detected && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', fontSize: '11px' }}>
-                  <div style={{ background: 'rgba(0, 0, 0, 0.3)', padding: '6px 8px', borderRadius: '6px' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Changed Area: </span>
-                    <span style={{ fontWeight: '600', color: '#fff' }}>{execData.metrics?.change_area_hectares?.toFixed(1) || 0} ha</span>
+
+              {/* Semantic Transition Badge */}
+              {execData.semantic_transition && (
+                <div
+                  style={{
+                    background: 'rgba(245, 158, 11, 0.12)',
+                    border: '1px solid rgba(245, 158, 11, 0.3)',
+                    borderRadius: '8px',
+                    padding: '8px 10px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px'
+                  }}
+                >
+                  <div style={{ fontSize: '10px', fontWeight: '700', color: '#f59e0b', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Semantic LULC Migration
                   </div>
-                  <div style={{ background: 'rgba(0, 0, 0, 0.3)', padding: '6px 8px', borderRadius: '6px' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Clusters: </span>
-                    <span style={{ fontWeight: '600', color: '#fff' }}>{execData.metrics?.num_clusters || 0}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: '600', color: '#fff' }}>
+                    <span style={{ color: '#94a3b8' }}>{execData.semantic_transition.pre_class}</span>
+                    <span style={{ color: 'var(--cyan-core)' }}>➔</span>
+                    <span style={{ color: '#38bdf8' }}>{execData.semantic_transition.post_class}</span>
                   </div>
+                  <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+                    {execData.semantic_transition.transition_label}
+                  </div>
+                </div>
+              )}
+
+              {/* Metric Counters */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', fontSize: '11px' }}>
+                <div style={{ background: 'rgba(0, 0, 0, 0.3)', padding: '6px 8px', borderRadius: '6px' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Changed Area: </span>
+                  <span style={{ fontWeight: '600', color: '#fff' }}>
+                    {(execData.change_area_hectares ?? execData.metrics?.change_area_hectares ?? 0).toFixed(1)} ha
+                  </span>
+                </div>
+                <div style={{ background: 'rgba(0, 0, 0, 0.3)', padding: '6px 8px', borderRadius: '6px' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Clusters: </span>
+                  <span style={{ fontWeight: '600', color: '#fff' }}>
+                    {execData.total_features ?? execData.metrics?.num_clusters ?? 0}
+                  </span>
+                </div>
+              </div>
+
+              {/* Visual AI Perception */}
+              {execData.visual_perception && (
+                <div style={{ background: 'rgba(192, 132, 252, 0.08)', border: '1px solid rgba(192, 132, 252, 0.25)', borderRadius: '6px', padding: '6px 8px', fontSize: '11px' }}>
+                  <span style={{ color: '#c084fc', fontWeight: '600' }}>Visual AI Perception: </span>
+                  <span style={{ color: '#e2e8f0' }}>"{execData.visual_perception}"</span>
                 </div>
               )}
             </div>
           )}
+
 
           {intent === 'vqa_caption' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -902,6 +986,7 @@ export default function SatQueryIntelligenceCard({
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

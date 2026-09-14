@@ -389,3 +389,193 @@ body, html {
   gap: 4px;
 }
 
+/* Map-First Cybernetic Layout Classes */
+.dock-rail {
+  width: 58px;
+  height: 100%;
+  background: rgba(8, 12, 22, 0.9);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 0;
+  z-index: 850;
+  flex-shrink: 0;
+}
+
+.dock-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+}
+
+.dock-btn:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.dock-btn.active {
+  color: var(--cyan-core);
+  background: rgba(0, 240, 255, 0.12);
+  border-color: rgba(0, 240, 255, 0.4);
+  box-shadow: 0 0 16px rgba(0, 240, 255, 0.2);
+}
+
+.dock-btn.active::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  width: 3px;
+  height: 20px;
+  border-radius: 0 3px 3px 0;
+  background: var(--cyan-core);
+  box-shadow: 0 0 8px var(--cyan-core);
+}
+
+.dock-tooltip {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(10, 16, 28, 0.95);
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.15s ease;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+  z-index: 1000;
+}
+
+.dock-btn:hover .dock-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(-50%) translateX(2px);
+}
+
+.side-drawer-panel {
+  position: absolute;
+  left: 58px;
+  top: 0;
+  bottom: 0;
+  width: 350px;
+  background: rgba(8, 13, 24, 0.95);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-right: 1px solid var(--border-glass);
+  z-index: 840;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 12px 0 36px rgba(0, 0, 0, 0.7), 0 0 20px rgba(0, 240, 255, 0.08);
+  animation: slideDrawerRight 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes slideDrawerRight {
+  from {
+    opacity: 0;
+    transform: translateX(-15px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.command-island-container {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 820;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  max-width: calc(100vw - 140px);
+}
+
+.command-island {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(8, 13, 24, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(0, 240, 255, 0.28);
+  border-radius: 20px;
+  padding: 5px 12px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 240, 255, 0.14);
+  transition: all 0.2s ease;
+}
+
+.command-island:hover {
+  border-color: rgba(0, 240, 255, 0.45);
+  box-shadow: 0 14px 42px rgba(0, 0, 0, 0.65), 0 0 24px rgba(0, 240, 255, 0.2);
+}
+
+.intelligence-slideout {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  bottom: 42px;
+  width: 400px;
+  max-width: calc(100vw - 32px);
+  z-index: 860;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+}
+
+.intelligence-slideout.collapsed {
+  transform: translateX(calc(100% + 20px));
+  pointer-events: none;
+  opacity: 0;
+}
+
+.intel-pull-tab {
+  position: absolute;
+  left: -38px;
+  top: 100px;
+  width: 38px;
+  height: 80px;
+  border-radius: 12px 0 0 12px;
+  background: rgba(10, 16, 30, 0.94);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  border-right: none;
+  color: var(--cyan-core);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  box-shadow: -4px 6px 16px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+  transition: all 0.2s;
+}
+
+.intel-pull-tab:hover {
+  background: rgba(0, 240, 255, 0.15);
+  border-color: var(--cyan-core);
+}
+

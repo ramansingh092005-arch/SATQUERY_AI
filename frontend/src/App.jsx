@@ -7,10 +7,13 @@ import NaturalLanguageQueryBar from './components/NaturalLanguageQueryBar';
 import SatQueryIntelligenceCard from './components/SatQueryIntelligenceCard';
 import MapRoiToolbar from './components/MapRoiToolbar';
 import StacIngestionModal from './components/StacIngestionModal';
+import DualImageUploadModal from './components/DualImageUploadModal';
 import { 
   Layers, 
   Upload, 
+  UploadCloud,
   Satellite,
+
   Globe, 
   Info, 
   Trash2, 
@@ -37,7 +40,8 @@ import {
   HelpCircle,
   Loader2,
   ArrowRightLeft,
-  GitCompare
+  GitCompare,
+  X
 } from 'lucide-react';
 
 const API_BASE = `http://${window.location.hostname}:8000`;
@@ -50,6 +54,7 @@ export default function App() {
   const [is3DMode, setIs3DMode] = useState(false);
   const [telemetry, setTelemetry] = useState({});
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('catalog'); // 'catalog' | 'vision' | 'metadata' | 'phases'
   const [apiConnected, setApiConnected] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -96,8 +101,10 @@ export default function App() {
   const [isSideBySide, setIsSideBySide] = useState(false);
   const [sideBySideImage1, setSideBySideImage1] = useState(null);
   const [sideBySideImage2, setSideBySideImage2] = useState(null);
+  const [isDualUploadOpen, setIsDualUploadOpen] = useState(false);
 
   // Phase 5 VLM Q&A & Scene Summary States
+
   const [aiQuestion, setAiQuestion] = useState('');
   const [isAskingAi, setIsAskingAi] = useState(false);
   const [vqaChatHistory, setVqaChatHistory] = useState([]);
@@ -441,6 +448,22 @@ export default function App() {
     });
   };
 
+  // Handle Custom Dual GeoTIFF Upload (Image A & Image B)
+  const handlePairUploaded = ({ imageA, imageB }) => {
+    setImages(prev => [imageA, imageB, ...prev.filter(img => img.id !== imageA.id && img.id !== imageB.id)]);
+    setActiveImage(imageA);
+    setChangeImageId2(imageB.id);
+    setActiveTab('vision');
+    setVisionTask('change');
+    setSideBySideImage1(imageA);
+    setSideBySideImage2(imageB);
+    setIsSideBySide(true);
+    setVisionMessage({
+      type: 'success',
+      text: `Uploaded & Loaded Custom Pair: T1 ("${imageA.filename}") & T2 ("${imageB.filename}"). Ready for Change Detection.`
+    });
+  };
+
   // Phase 3 Change Detection Handler
   const handleChangeDetection = async () => {
     if (!activeImage || !changeImageId2) {
@@ -472,10 +495,32 @@ export default function App() {
         setSideBySideImage2(img2);
         setIsSideBySide(true);
 
+        // Populate intelligence card with VLM reasoning & metric dossier
+        setQueryResult({
+          query: `Bi-temporal Change Analysis: ${img1.filename} vs ${img2?.filename || 'Comparison Raster'}`,
+          intent: 'change',
+          intent_label: 'Siamese U-Net Change Detection',
+          confidence: data.semantic_transition?.post_confidence || 0.92,
+          router_engine: 'Deep Siamese U-Net + Multi-Modal VLM',
+          answer: data.vlm_explanation || data.change_brief,
+          key_findings: data.primary_changes || [
+            `Detected ${data.total_features} change clusters`,
+            `Total Area: ${data.change_area_hectares} ha (${data.change_percentage}% of scene)`
+          ],
+          execution: {
+            task: 'change',
+            image_id: img1.id,
+            image_id_1: img1.id,
+            image_id_2: changeImageId2,
+            data: data,
+            summary: data.dominant_transition || data.change_brief
+          }
+        });
+
         setVisionMessage({
           type: 'success',
           text: data.change_detected
-            ? `Change detected: ${data.total_features} regions (${data.change_area_hectares} ha). Synchronized side-by-side view active.`
+            ? `Change detected: ${data.total_features} regions (${data.change_area_hectares} ha). Grounded VLM explanation generated.`
             : 'No significant changes detected across acquisitions.'
         });
       } else {
@@ -488,6 +533,7 @@ export default function App() {
       setVisionLoading(false);
     }
   };
+
 
   // Phase 4: Handle Natural Language Query Execution Results
   const handleNaturalLanguageResult = (res) => {
@@ -648,49 +694,13 @@ export default function App() {
                 border: '1px solid rgba(0, 240, 255, 0.45)',
                 boxShadow: '0 0 10px rgba(0, 240, 255, 0.25)'
               }}>
-                Phase 4: Natural Language AI Copilot
+                ISRO Earth Observation Copilot
               </span>
             </div>
             <p style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
-              Natural Language Prompt Routing, YOLOv8-OBB, NDWI/NDVI & GIS Telemetry
+              Multi-Modal Satellite Analytics, YOLOv8-OBB, Spectral Indices & GeoAI Copilot
             </p>
           </div>
-        </div>
-
-        {/* Center Basemap Switcher (Google Earth First) */}
-        <div style={{
-          display: 'flex',
-          background: 'rgba(0, 0, 0, 0.4)',
-          padding: '4px',
-          borderRadius: '8px',
-          border: '1px solid var(--border-subtle)',
-          gap: '4px'
-        }}>
-          {[
-            { id: 'googleHybrid', label: 'Google Hybrid' },
-            { id: 'googleSat', label: 'Google Satellite' },
-            { id: 'googleTerrain', label: 'Google Terrain' },
-            { id: 'esri', label: 'Esri Clarity' },
-            { id: 'dark', label: 'Dark Cosmos' }
-          ].map((item) => (
-            <button
-              key={item.id}
-              onClick={() => setActiveBasemap(item.id)}
-              style={{
-                padding: '6px 12px',
-                borderRadius: '6px',
-                border: 'none',
-                fontSize: '12px',
-                fontWeight: '500',
-                cursor: 'pointer',
-                transition: 'all 0.2s',
-                background: activeBasemap === item.id ? 'var(--cyan-core)' : 'transparent',
-                color: activeBasemap === item.id ? '#080b11' : 'var(--text-secondary)'
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
         </div>
 
         {/* Right Status & Quick Upload */}
@@ -827,77 +837,98 @@ export default function App() {
           onFitLayer={(geojson) => mapViewerRef.current?.fitGeoJson(geojson)}
         />
 
-        {/* Floating Sidebar (Left) */}
-        <aside className="glass-panel" style={{
-          position: 'absolute',
-          top: '16px',
-          left: '16px',
-          bottom: '16px',
-          width: '360px',
-          borderRadius: '16px',
-          display: 'flex',
-          flexDirection: 'column',
-          zIndex: 900,
-          overflow: 'hidden',
-          minHeight: 0,
-          boxShadow: '0 16px 40px rgba(0, 0, 0, 0.65)'
-        }}>
-          {/* Sidebar Tabs */}
-          <div style={{
-            display: 'flex',
-            borderBottom: '1px solid var(--border-subtle)',
-            background: 'rgba(0, 0, 0, 0.25)',
-            flexShrink: 0
-          }}>
+        {/* Cybernetic Left Dock Rail (58px) */}
+        <nav className="dock-rail" aria-label="System Dock">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%', alignItems: 'center' }}>
             {[
               { id: 'catalog', label: 'Catalog', icon: Layers, count: images.length },
               { id: 'copilot', label: 'AI Copilot', icon: Brain },
               { id: 'vision', label: 'AI Vision', icon: Crosshair },
-              { id: 'metadata', label: 'Metadata', icon: Info },
-              { id: 'phases', label: 'Roadmap', icon: Cpu }
-            ].map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
+              { id: 'metadata', label: 'Metadata', icon: Info }
+            ].map((item) => {
+              const Icon = item.icon;
+              const isActive = sidebarOpen && activeTab === item.id;
               return (
                 <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  style={{
-                    flex: 1,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '4px',
-                    padding: '12px 4px',
-                    background: isActive ? 'rgba(0, 240, 255, 0.08)' : 'transparent',
-                    border: 'none',
-                    borderBottom: isActive ? '2px solid var(--cyan-core)' : '2px solid transparent',
-                    color: isActive ? 'var(--cyan-core)' : 'var(--text-secondary)',
-                    fontSize: '11px',
-                    fontWeight: '600',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s'
+                  key={item.id}
+                  className={`dock-btn ${isActive ? 'active' : ''}`}
+                  onClick={() => {
+                    if (sidebarOpen && activeTab === item.id) {
+                      setSidebarOpen(false);
+                    } else {
+                      setActiveTab(item.id);
+                      setSidebarOpen(true);
+                    }
                   }}
+                  title={item.label}
+                  aria-label={item.label}
                 >
-                  <Icon size={13} />
-                  {tab.label}
-                  {tab.count !== undefined && (
+                  <Icon size={18} />
+                  <span className="dock-tooltip">{item.label}</span>
+                  {item.count !== undefined && item.count > 0 && (
                     <span style={{
-                      background: 'rgba(255, 255, 255, 0.1)',
-                      padding: '1px 5px',
-                      borderRadius: '10px',
-                      fontSize: '9px'
+                      position: 'absolute',
+                      top: '4px',
+                      right: '4px',
+                      background: 'rgba(0, 240, 255, 0.25)',
+                      color: 'var(--cyan-core)',
+                      borderRadius: '8px',
+                      fontSize: '9px',
+                      padding: '0 4px',
+                      fontWeight: '700'
                     }}>
-                      {tab.count}
+                      {item.count}
                     </span>
                   )}
                 </button>
               );
             })}
           </div>
+        </nav>
 
-          {/* Sidebar Tab Content */}
-          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        {/* Collapsible Slide-Out Inspection Drawer */}
+        {sidebarOpen && (
+          <aside className="side-drawer-panel">
+            {/* Drawer Header with Title & Close Button */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '12px 16px',
+              borderBottom: '1px solid var(--border-subtle)',
+              background: 'rgba(0, 0, 0, 0.35)',
+              flexShrink: 0
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '12px', fontWeight: '800', color: 'var(--cyan-core)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  {activeTab === 'catalog' && `Imagery Catalog (${images.length})`}
+                  {activeTab === 'copilot' && 'AI Geo Copilot'}
+                  {activeTab === 'vision' && 'Vision & Fusion Suite'}
+                  {activeTab === 'metadata' && 'Raster Telemetry'}
+                </span>
+              </div>
+              <button
+                onClick={() => setSidebarOpen(false)}
+                style={{
+                  background: 'rgba(255, 255, 255, 0.06)',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  borderRadius: '6px',
+                  color: 'var(--text-secondary)',
+                  cursor: 'pointer',
+                  padding: '4px 6px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  transition: 'all 0.2s'
+                }}
+                title="Close drawer"
+              >
+                <X size={14} />
+              </button>
+            </div>
+
+            {/* Sidebar Tab Content */}
+            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
             
             {/* TAB 1: IMAGERY CATALOG */}
             {activeTab === 'catalog' && (
@@ -1926,8 +1957,31 @@ export default function App() {
                           <span>⚡ Load Jammu Pair (T1 & T2)</span>
                         </button>
 
+                        {/* Custom Dual GeoTIFF Upload Button */}
+                        <button
+                          onClick={() => setIsDualUploadOpen(true)}
+                          style={{
+                            background: 'rgba(0, 240, 255, 0.08)',
+                            border: '1px solid rgba(0, 240, 255, 0.3)',
+                            borderRadius: '8px',
+                            padding: '8px 10px',
+                            color: 'var(--cyan-core)',
+                            fontSize: '11px',
+                            fontWeight: '600',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px'
+                          }}
+                        >
+                          <UploadCloud size={14} color="var(--cyan-core)" />
+                          <span>Upload Custom GeoTIFF Pair (T1 & T2)</span>
+                        </button>
+
                         <div>
                           <label style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+
                             Comparison Image (T2 Post-Acquisition):
                           </label>
                           <select
@@ -2430,51 +2484,10 @@ export default function App() {
               </div>
             )}
 
-            {/* TAB 3: PHASE ROADMAP & AI PIPELINES */}
-            {activeTab === 'phases' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                  The SatQuery modular architecture builds intelligence layer-by-layer:
-                </div>
 
-                {[
-                  { phase: 'Phase 1', title: 'Raster Pipeline & Dynamic Tiling', status: 'Complete (100%)', color: 'var(--emerald-live)' },
-                  { phase: 'Phase 2', title: 'Baseline Vision & Optical–SAR Fusion', status: 'Complete (100%)', color: 'var(--emerald-live)', desc: 'YOLOv8-OBB, EuroSAT classification, NDWI/NDVI segmentation & ~50ms IHS fusion' },
-                  { phase: 'Phase 3', title: 'Change Detection (Bi-temporal)', status: 'Complete (100%)', color: 'var(--emerald-live)', desc: 'Siamese U-Net change mask inference across dates & polygonization' },
-                  { phase: 'Phase 4', title: 'Natural Language Query Layer', status: 'Complete (100%)', color: 'var(--emerald-live)', desc: 'Sentence-Transformers intent classification, entity extraction & task dispatcher' },
-                  { phase: 'Phase 5', title: 'VLM Reasoning (GeoChat / Qwen)', status: 'Upcoming (Next)', color: 'var(--cyan-core)', desc: 'Multimodal grounded spatial dialogue, VQA & captioning' },
-                  { phase: 'Phase 6', title: 'GIS Geometric Reasoning', status: 'Upcoming', desc: 'Area (UTM/equal-area) & distance calculations' },
-                  { phase: 'Phase 7', title: 'Grounded Evidence Bundling', status: 'Upcoming', desc: 'Visual polygons & audit confidence' }
-                ].map((p, idx) => (
-                  <div key={idx} className="glass-card" style={{ padding: '12px', borderRadius: '10px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                      <span style={{ fontSize: '11px', fontWeight: '700', color: p.color || 'var(--cyan-core)' }}>
-                        {p.phase}
-                      </span>
-                      <span style={{
-                        fontSize: '10px',
-                        padding: '2px 6px',
-                        borderRadius: '6px',
-                        background: p.status.includes('Active') ? 'rgba(0, 240, 255, 0.15)' : (p.status.includes('Complete') ? 'rgba(16, 185, 129, 0.15)' : 'rgba(255, 255, 255, 0.06)'),
-                        color: p.status.includes('Active') ? 'var(--cyan-core)' : (p.status.includes('Complete') ? 'var(--emerald-live)' : 'var(--text-muted)')
-                      }}>
-                        {p.status}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: '13px', fontWeight: '600', color: '#fff' }}>
-                      {p.title}
-                    </div>
-                    {p.desc && (
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                        {p.desc}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         </aside>
+        )}
 
         {/* Center Interactive Map View */}
         <main style={{ width: '100%', height: '100%', position: 'relative', overflow: 'hidden' }}>
@@ -2495,7 +2508,57 @@ export default function App() {
                 setDrawingMode={setDrawingMode}
                 activeRoi={activeRoi}
                 onClearRoi={handleClearRoi}
+                style={{
+                  left: sidebarOpen ? '424px' : '76px',
+                  top: '76px',
+                  transition: 'left 0.25s cubic-bezier(0.16, 1, 0.3, 1)'
+                }}
               />
+
+              {/* Floating Basemap Switcher Pill (Google Earth First) */}
+              <div style={{
+                position: 'absolute',
+                bottom: '12px',
+                left: sidebarOpen ? '424px' : '76px',
+                zIndex: 800,
+                display: 'flex',
+                background: 'rgba(9, 14, 26, 0.9)',
+                backdropFilter: 'blur(16px)',
+                WebkitBackdropFilter: 'blur(16px)',
+                padding: '4px',
+                borderRadius: '24px',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
+                boxShadow: '0 4px 20px rgba(0, 0, 0, 0.6)',
+                gap: '4px',
+                transition: 'left 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+                pointerEvents: 'auto'
+              }}>
+                {[
+                  { id: 'googleHybrid', label: 'Hybrid' },
+                  { id: 'googleSat', label: 'Satellite' },
+                  { id: 'googleTerrain', label: 'Terrain' },
+                  { id: 'esri', label: 'Esri' },
+                  { id: 'dark', label: 'Dark' }
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveBasemap(item.id)}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '16px',
+                      border: 'none',
+                      fontSize: '11px',
+                      fontWeight: '600',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s',
+                      background: activeBasemap === item.id ? 'var(--cyan-core)' : 'transparent',
+                      color: activeBasemap === item.id ? '#080b11' : 'var(--text-secondary)'
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
 
               <MapViewer
                 ref={mapViewerRef}
@@ -2554,6 +2617,14 @@ export default function App() {
         }}
       />
 
+      {/* Custom Bi-Temporal Dual GeoTIFF Upload Modal */}
+      <DualImageUploadModal
+        isOpen={isDualUploadOpen}
+        onClose={() => setIsDualUploadOpen(false)}
+        onPairUploaded={handlePairUploaded}
+      />
+
+
       {/* Footer / Status Bar */}
       <footer className="glass-panel" style={{
         height: '32px',
@@ -2567,8 +2638,8 @@ export default function App() {
         zIndex: 1000
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <span>SatQuery AI <strong style={{ color: 'var(--cyan-core)' }}>v0.4.0 (Phase 4 Copilot)</strong></span>
-          <span>Engine: <span style={{ color: 'var(--cyan-core)' }}>Natural Language Router + YOLOv8-OBB + NDWI/NDVI + Siamese U-Net + GIS</span></span>
+          <span>SatQuery AI <strong style={{ color: 'var(--cyan-core)' }}>v1.0 (Production)</strong></span>
+          <span>Engine: <span style={{ color: 'var(--cyan-core)' }}>Multi-Modal YOLO-OBB • Spectral Indices • Siamese U-Net • GeoAI Copilot</span></span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           {activeImage ? (

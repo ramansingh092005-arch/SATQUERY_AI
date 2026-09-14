@@ -7,6 +7,7 @@ export default function MapRoiToolbar({
   setDrawingMode,
   activeRoi,
   onClearRoi,
+  embedded = false,
   style = {}
 }) {
   const metrics = activeRoi?.geometry?.coordinates?.[0]
@@ -15,10 +16,17 @@ export default function MapRoiToolbar({
 
   return (
     <div
-      style={{
+      style={embedded ? {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '6px',
+        position: 'relative',
+        pointerEvents: 'auto',
+        ...style
+      } : {
         position: 'absolute',
         top: '76px',
-        left: '392px',
+        left: '80px',
         zIndex: 800,
         display: 'flex',
         flexDirection: 'column',
@@ -28,17 +36,17 @@ export default function MapRoiToolbar({
       }}
     >
       <div
-        className="glass-panel"
+        className={embedded ? '' : 'glass-panel'}
         style={{
           display: 'flex',
           alignItems: 'center',
           gap: '6px',
-          padding: '6px 8px',
+          padding: embedded ? '0 4px' : '6px 8px',
           borderRadius: '12px',
-          background: 'rgba(8, 14, 26, 0.85)',
-          border: '1px solid rgba(0, 240, 255, 0.25)',
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.6), 0 0 16px rgba(0, 240, 255, 0.15)',
-          backdropFilter: 'blur(12px)'
+          background: embedded ? 'transparent' : 'rgba(8, 14, 26, 0.85)',
+          border: embedded ? 'none' : '1px solid rgba(0, 240, 255, 0.25)',
+          boxShadow: embedded ? 'none' : '0 8px 24px rgba(0, 0, 0, 0.6), 0 0 16px rgba(0, 240, 255, 0.15)',
+          backdropFilter: embedded ? 'none' : 'blur(12px)'
         }}
       >
         <span
