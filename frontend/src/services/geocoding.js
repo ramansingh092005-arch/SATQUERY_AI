@@ -1,3 +1,4 @@
+import { API_BASE } from '../config';
 /**
  * SatQuery AI — Worldwide Geocoding & Coordinate Service.
  * Provides real-time global location resolution across cities, countries,
@@ -137,7 +138,7 @@ function determineZoom(type) {
  * Worldwide Geocoding Search:
  * Queries Photon OSM first, falls back to SatQuery Backend proxy or Nominatim.
  */
-export async function searchLocations(query, apiBase = 'http://localhost:8000', limit = 6) {
+export async function searchLocations(query, apiBase = API_BASE, limit = 6) {
   const trimmed = (query || '').trim();
   if (!trimmed || trimmed.length < 2) return [];
 

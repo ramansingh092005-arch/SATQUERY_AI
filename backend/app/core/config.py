@@ -15,5 +15,9 @@ class Settings(BaseSettings):
 
 settings = Settings()
 
+# Render/Heroku provide "postgres://", which SQLAlchemy 2.x no longer accepts.
+if settings.database_url.startswith("postgres://"):
+    settings.database_url = settings.database_url.replace("postgres://", "postgresql://", 1)
+
 # Ensure local data directory exists
 os.makedirs(settings.data_dir, exist_ok=True)

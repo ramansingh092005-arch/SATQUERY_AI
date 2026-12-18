@@ -1,3 +1,4 @@
+import { API_BASE } from '../config';
 import React, { useEffect, useRef, useImperativeHandle, forwardRef } from 'react';
 import L from 'leaflet';
 
@@ -117,7 +118,7 @@ const MapViewer = forwardRef(function MapViewer({
   is3DMode = false,
   vectorOverlay = null,
   onTelemetryUpdate,
-  apiBaseUrl = 'http://localhost:8000',
+  apiBaseUrl = API_BASE,
   drawingMode = null,
   setDrawingMode,
   activeRoi = null,

@@ -1,3 +1,4 @@
+import { API_BASE } from '../config';
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { 
@@ -26,7 +27,7 @@ export default function SideBySideMapViewer({
   changeResult,
   activeBasemap = 'googleHybrid',
   onClose,
-  apiBaseUrl = 'http://localhost:8000'
+  apiBaseUrl = API_BASE
 }) {
   const map1ContainerRef = useRef(null);
   const map2ContainerRef = useRef(null);

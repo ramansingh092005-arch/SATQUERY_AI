@@ -1,3 +1,4 @@
+import { API_BASE } from './config';
 import React, { useState, useEffect, useRef } from 'react';
 import MapViewer from './components/MapViewer';
 import SideBySideMapViewer from './components/SideBySideMapViewer';
@@ -44,7 +45,6 @@ import {
   X
 } from 'lucide-react';
 
-const API_BASE = `http://${window.location.hostname}:8000`;
 
 export default function App() {
   const [images, setImages] = useState([]);

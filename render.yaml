@@ -1,0 +1,29 @@
+# Render Blueprint: backend API + Postgres
+# Render dashboard -> New -> Blueprint -> select this repo
+services:
+  - type: web
+    name: satquery-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile.prod
+    dockerContext: ./backend
+    plan: pro            # 4 GB RAM — needed for PyTorch + BLIP + YOLO
+    healthCheckPath: /health
+    disk:
+      name: satquery-data
+      mountPath: /data
+      sizeGB: 10
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: satquery-db
+          property: connectionString
+      - key: DATA_DIR
+        value: /data
+      - key: WEIGHTS_ARCHIVE_URL
+        sync: false      # set in dashboard: direct link to your weights .zip
+
+databases:
+  - name: satquery-db
+    databaseName: satquery
+    user: satquery
+    plan: basic-256mb

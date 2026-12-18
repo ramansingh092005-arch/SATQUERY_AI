@@ -1,8 +1,9 @@
+import { API_BASE } from '../config';
 import React, { useState, useEffect, useRef } from 'react';
 import { Search, MapPin, Globe, Navigation, X, Loader2 } from 'lucide-react';
 import { searchLocations, FEATURED_LOCATIONS, parseCoordinates, formatShortCoords } from '../services/geocoding';
 
-export default function EarthSearchBar({ onFlyTo, activeImage, apiBase = 'http://localhost:8000' }) {
+export default function EarthSearchBar({ onFlyTo, activeImage, apiBase = API_BASE }) {
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
