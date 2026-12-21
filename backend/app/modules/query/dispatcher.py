@@ -195,7 +195,7 @@ class TaskDispatcher:
             )
             water_ha = result.get("metrics", {}).get("water_area_hectares", 0.0)
             veg_ha = result.get("metrics", {}).get("vegetation_area_hectares", 0.0)
-            poly_count = result.get("total_features", 0)
+            poly_count = result.get("total_polygons", 0)
             overlay_available = poly_count > 0
 
             answer = (

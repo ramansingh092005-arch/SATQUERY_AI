@@ -629,13 +629,13 @@ export default function SatQueryIntelligenceCard({
               <div style={{ background: 'rgba(59, 130, 246, 0.12)', padding: '8px', borderRadius: '8px', border: '1px solid rgba(59, 130, 246, 0.25)' }}>
                 <div style={{ fontSize: '10px', color: '#93c5fd' }}>Water (NDWI)</div>
                 <div style={{ fontSize: '13px', fontWeight: '700', color: '#60a5fa' }}>
-                  {execData.metrics?.water_area_hectares ? `${execData.metrics.water_area_hectares.toFixed(1)} ha` : 'N/A'}
+                  {Number.isFinite(execData.metrics?.water_area_hectares) ? `${execData.metrics.water_area_hectares.toFixed(1)} ha` : 'N/A'}
                 </div>
               </div>
               <div style={{ background: 'rgba(16, 185, 129, 0.12)', padding: '8px', borderRadius: '8px', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
                 <div style={{ fontSize: '10px', color: '#86efac' }}>Vegetation (NDVI)</div>
                 <div style={{ fontSize: '13px', fontWeight: '700', color: '#34d399' }}>
-                  {execData.metrics?.vegetation_area_hectares ? `${execData.metrics.vegetation_area_hectares.toFixed(1)} ha` : 'N/A'}
+                  {Number.isFinite(execData.metrics?.vegetation_area_hectares) ? `${execData.metrics.vegetation_area_hectares.toFixed(1)} ha` : 'N/A'}
                 </div>
               </div>
             </div>
