@@ -290,34 +290,56 @@ def calculate_proximity(
 
 def calculate_raster_telemetry(raster_path: str) -> Dict[str, Any]:
     """
-    Extracts deterministic physical ground telemetry directly from GeoTIFF headers
-    and affine transforms.
+    Extracts deterministic physical ground telemetry from a GeoTIFF.
+
+    GeoTIFF bounds and affine transforms are expressed in the raster's native
+    CRS. Reproject the native footprint to WGS84 only to select the local UTM
+    zone, then measure the original footprint in that UTM CRS. Never interpret
+    projected coordinates (for example, UTM eastings/northings) as longitude
+    and latitude.
     """
     with rasterio.open(raster_path) as src:
-        bounds = list(src.bounds)
+        if src.width <= 0 or src.height <= 0:
+            raise ValueError("Raster has invalid pixel dimensions.")
+
+        bounds = tuple(float(v) for v in src.bounds)
+        if not all(math.isfinite(v) for v in bounds):
+            raise ValueError("Raster bounds contain non-finite coordinates.")
+
         width_px = src.width
         height_px = src.height
-        transform = src.transform
         src_crs = src.crs.to_string() if src.crs else "EPSG:4326"
+        if src.crs is None:
+            logger.warning("Raster has no CRS; assuming EPSG:4326 for telemetry.")
 
-        center_lon = (bounds[0] + bounds[2]) / 2.0
-        center_lat = (bounds[1] + bounds[3]) / 2.0
-
-        # Optimal local UTM
-        utm_epsg = get_utm_epsg(center_lon, center_lat)
-        utm_crs = f"EPSG:{utm_epsg}"
-
-        # Reproject footprint polygon
-        footprint_wgs84 = Polygon([
+        footprint_native = Polygon([
             (bounds[0], bounds[1]),
             (bounds[2], bounds[1]),
             (bounds[2], bounds[3]),
             (bounds[0], bounds[3]),
             (bounds[0], bounds[1])
         ])
-        footprint_utm = reproject_geometry(footprint_wgs84, "EPSG:4326", utm_crs)
+        if footprint_native.is_empty or not footprint_native.is_valid or footprint_native.area <= 0:
+            raise ValueError("Raster footprint is empty or invalid.")
+
+        # Transform the footprint to WGS84 for a valid geographic centroid.
+        footprint_wgs84 = reproject_geometry(footprint_native, src_crs, "EPSG:4326")
+        centroid_wgs84 = footprint_wgs84.centroid
+        center_lon = float(centroid_wgs84.x)
+        center_lat = float(centroid_wgs84.y)
+        if not (-180.0 <= center_lon <= 180.0 and -90.0 <= center_lat <= 90.0):
+            raise ValueError("Raster footprint could not be transformed to valid WGS84 coordinates.")
+
+        # Select UTM from the geographic centroid, but project the native
+        # geometry directly from its actual CRS (not from assumed EPSG:4326).
+        utm_epsg = get_utm_epsg(center_lon, center_lat)
+        utm_crs = f"EPSG:{utm_epsg}"
+        footprint_utm = reproject_geometry(footprint_native, src_crs, utm_crs)
 
         area_sq_m = float(footprint_utm.area)
+        if not math.isfinite(area_sq_m) or area_sq_m <= 0:
+            raise ValueError("Raster footprint produced an invalid ground area.")
+
         area_ha = area_sq_m / 10000.0
         area_sq_km = area_sq_m / 1e6
 
@@ -348,7 +370,7 @@ def calculate_raster_telemetry(raster_path: str) -> Dict[str, Any]:
                 "hectares": round(area_ha, 2),
                 "square_km": round(area_sq_km, 4)
             },
-            "bounds_wgs84": [round(b, 6) for b in bounds],
+            "bounds_wgs84": [round(float(v), 6) for v in footprint_wgs84.bounds],
             "center_wgs84": [round(center_lon, 6), round(center_lat, 6)],
             "geojson_footprint": mapping(footprint_wgs84)
         }
